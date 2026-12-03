@@ -10,6 +10,7 @@ import "./styles/iubenda.css";
 import "./styles/ecom.css";
 import "./styles/admin.css";
 import "./styles/interno.css";
+import "./styles/telefono.css";
 import App from "./App.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { AuthProvider } from "./lib/auth.jsx";

@@ -131,7 +131,11 @@ export function BarraAnnunci({ onNavigate }) {
               animate={{ opacity: 1, y: 0 }}
               exit={menoMoto ? { opacity: 0 } : { opacity: 0, y: -8 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
-              <b className="dip-barra-titolo">{a.titolo}</b>
+              {/* Sul telefono lo spazio per due pulsanti accanto al titolo non
+                  c'è: si tocca il titolo, e il pulsante «Annunci» sparisce. */}
+              <b className="dip-barra-titolo">
+                <button type="button" className="dip-barra-apri" onClick={() => onNavigate?.("interno/bacheca")}>{a.titolo}</button>
+              </b>
               {a.corpo && <span className="dip-barra-corpo">{a.corpo}</span>}
             </motion.div>
           </AnimatePresence>
@@ -152,9 +156,9 @@ export function BarraAnnunci({ onNavigate }) {
               ))}
             </span>
           )}
-          <button className="dip-barra-btn" style={{ borderColor: velo(0.4), color: testo }}
-            onClick={() => onNavigate?.("interno")}>
-            <Icon name="chevron-right" size={13} color={testo} /> Bacheca
+          <button className="dip-barra-btn apri" style={{ borderColor: velo(0.4), color: testo }}
+            onClick={() => onNavigate?.("interno/bacheca")}>
+            <Icon name="chevron-right" size={13} color={testo} /> Annunci
           </button>
           <button className="dip-barra-btn forte"
             style={{ background: testo, color: sfondo, borderColor: testo }}

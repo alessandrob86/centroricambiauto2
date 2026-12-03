@@ -22,7 +22,7 @@ export function costruisciIndici(catalogo, acquisto) {
 
   const prezzi = new Map(catalogo.prezzi.map((p) => [p.formato_id, Number(p.prezzo)]));
 
-  /* La casa: prezzo dal catalogo (Foglio MASTER), legato al formato per codice. Al litro o al pezzo:
+  /* La casa: prezzo dal catalogo (foglio «Listini L2F e acquisti»), legato al formato per codice. Al litro o al pezzo:
      nella mappa va sempre il prezzo al pezzo, come per gli altri marchi. */
   const dalCatalogo = new Map((catalogo.prezziCasa ?? []).map((p) => [p.codice, p]));
   const formatiCasa = new Set();

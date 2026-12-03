@@ -1,0 +1,273 @@
+/* ============================================================
+   TELEFONO — area del personale e back-office.
+
+   Le regole che valgono per TUTTE le pagine interne stanno qui, una volta
+   sola, invece di essere ripetute pannello per pannello. Quattro misure:
+   1. il contenuto comincia subito: la testata del sito si stringe;
+   2. niente sopra il contenuto: notifiche e suggerimenti stanno nella barra
+      in basso, non in tondi sospesi che coprono i pulsanti;
+   3. si legge senza avvicinare il telefono: nessuna scritta sotto i 12 px,
+      e 16 px nei campi (sotto, l'iPhone ingrandisce la pagina da solo);
+   4. si preme col pollice: 44 px.
+   Questo foglio si carica per ultimo (main.jsx).
+   ============================================================ */
+
+/* ── Anche da computer ─────────────────────────────────────────────────── */
+.dip-annuncio-azioni { display: flex; gap: 8px; flex: 0 0 auto; align-items: center; }
+/* Il titolo della striscia è un pulsante, ma deve sembrare un titolo. */
+.dip-barra-apri { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+/* Un gesto che toglie qualcosa, ma non è il gesto principale della riga. */
+.adm-btn.ghost.pericolo { color: var(--cra-red); }
+.adm-btn.ghost.pericolo:hover { border-color: var(--cra-red); background: var(--red-50, #faf0ef); }
+/* Percorsi e indirizzi lunghi vanno a capo invece di uscire dalla pagina. */
+:is(.adm-page, .dip-page) code { overflow-wrap: anywhere; }
+
+/* Nell'area interna i tondi sospesi non ci sono: si apre dalla barra in alto, e
+   il pannello scende da lì. Sul sito pubblico resta la campanella tonda. */
+body:has(.nav-int) :is(.dip-camp-btn, .dip-feed-btn) { display: none; }
+body:has(.nav-int) :is(.dip-camp, .dip-feed) { z-index: 96; }
+@media (min-width: 761px) {
+  body:has(.nav-int) :is(.dip-camp, .dip-feed) { top: var(--avvisi-alto, 128px); bottom: auto; right: clamp(16px, 2vw, 32px); }
+  body:has(.nav-int) .dip-camp-lista { max-height: min(420px, calc(100dvh - var(--avvisi-alto, 128px) - 112px)); }
+  body:has(.nav-int) .dip-feed-pannello { max-height: calc(100dvh - var(--avvisi-alto, 128px) - 8px); overflow-y: auto; }
+  body:has(.nav-int) :is(.dip-camp-pannello, .dip-feed-pannello) { position: static; border-bottom: 0; border-top: 3px solid var(--cra-gold); box-shadow: 0 12px 40px rgba(0, 0, 0, .26); }
+}
+
+/* Proposte d'ordine: prima il cliente, che è quello che si cerca. */
+.adm-prop-apri { flex: 1 1 260px; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; background: none; border: 0; cursor: pointer; text-align: left; }
+.adm-prop-chi { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.adm-prop-chi b { font-family: var(--font-brand); font-size: var(--fs-base); color: var(--text-strong); }
+.adm-prop-totale { font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 17px; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.adm-prop-stato { font-family: var(--font-body); font-size: var(--fs-sm); min-height: 44px; padding: 8px 10px; color: var(--text-strong); background: var(--surface-card); border: var(--border-w-2) solid var(--border-strong); }
+.adm-prop-contatti { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; }
+.adm-prop-contatti a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--cra-red); font-weight: var(--fw-semibold, 600); text-decoration: none; overflow-wrap: anywhere; }
+.adm-prop-contatti span { display: inline-flex; align-items: center; }
+
+/* Permessi sul telefono: un ruolo alla volta, una riga per pagina. */
+.adm-perm-elenco { display: grid; gap: 8px; margin-top: 12px; }
+.adm-perm-voce { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; text-align: left; cursor: pointer; background: var(--surface-card); border: 1px solid var(--border-strong); border-left: 4px solid #2e7d4f; }
+.adm-perm-voce.no { border-left-color: var(--cra-red); }
+.adm-perm-voce > span:first-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.adm-perm-voce b { font-family: var(--font-brand); font-size: 16px; color: var(--text-strong); }
+.adm-perm-esito { flex: none; display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 14px; color: var(--text-strong); }
+
+@media (max-width: 760px) {
+  /* ── 1. il contenuto comincia subito ─────────────────────────────────── */
+  .hdr-interna .hdr-utility, .hdr-interna .hdr-preventivo { display: none !important; }
+  .hdr-interna .hdr-barra { height: 54px !important; padding-inline: 14px !important; }
+  .hdr-interna .hdr-logo { height: 30px !important; }
+  body:has(.dip-giu) .piede-sito { display: none; }
+  /* la testata e la barra in basso coprono i bordi: chi salta a un campo o col tasto Tab non ci finisce sotto */
+  html:has(.dip-giu) { scroll-padding: 64px 0 76px; }
+  .dip-page, .adm-page { padding-top: 14px; }
+  .adm-page .adm-wrap { padding-inline: 14px; }
+  .dip-page, .adm-page { min-height: calc(100dvh - 54px); }
+
+  /* La striscia degli annunci: titolo e «Letto». Si tocca il titolo per leggere. */
+  .dip-barra-in { min-height: 0; padding-block: 6px; gap: 8px; }
+  .dip-barra-icona { width: 26px; height: 26px; }
+  .dip-barra-titolo { font-size: 14px; letter-spacing: 0; text-transform: none; line-height: 1.2; }
+  .dip-barra-titolo { padding-block: 6px; }
+  .dip-barra-apri { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .dip-barra-corpo, .dip-barra-btn.apri { display: none; }
+  .dip-barra-btn { min-height: 44px; padding-inline: 14px; font-size: 13px; letter-spacing: 0; }
+  .dip-barra-timer { font-size: 12px; padding: 5px 7px; }
+
+  /* ── 2. niente sopra il contenuto ────────────────────────────────────── */
+  body:has(.dip-giu) .cra-su { display: none !important; }
+  body:has(.dip-giu) :is(.iubenda-tp-btn, .iubenda-uspr-btn)[data-tp-float] { display: none !important; }
+  body:has(.dip-giu) :is(.dip-camp-btn, .dip-feed-btn) { display: none; }
+  body:has(.dip-giu) :is(.dip-camp, .dip-feed) { left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); z-index: 96; }
+  body:has(.dip-giu) :is(.dip-camp-pannello, .dip-feed-pannello) { position: static; width: auto; border-left: 0; border-right: 0; }
+  body:has(.dip-giu) .dip-camp-lista { max-height: calc(100dvh - 260px); }
+  .dip-camp-testa { min-height: 48px; }
+  .dip-camp-testa b { font-size: 16px; text-transform: none; letter-spacing: 0; }
+  .dip-camp-link { min-height: 44px; font-size: 14px; }
+  .dip-camp-riga { padding: 14px; min-height: 56px; }
+  .dip-camp-testo b { font-size: 15px; }
+  .dip-camp-testo span { font-size: 14px; }
+  .dip-camp-testo em { font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .dip-camp-permesso { min-height: 48px; font-size: 14px; }
+  .dip-feed-x { min-width: 44px; min-height: 44px; }
+  .dip-feed-area { font-size: 16px !important; min-height: 120px; }
+  .dip-feed-conta { visibility: hidden; }            /* «Ctrl+Invio»: sul telefono non c'è */
+  /* pannelli e finestre stanno sopra la barra in basso */
+  .dip-giu-voce { min-height: 56px; padding: 7px 2px 6px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .dip-giu-bollo { font-size: 12px; min-width: 18px; height: 18px; border-radius: 9px; top: -6px; right: -11px; }
+
+  /* ── 3. si legge ─────────────────────────────────────────────────────── */
+  /* Le misure dei caratteri sono «token»: si alzano qui e crescono ovunque. */
+  .dip-page, .adm-page, .dip-finestra, .dip-pannello, .dip-camp, .dip-feed { --fs-2xs: 0.8125rem; --fs-xs: 0.875rem; --fs-sm: 0.9375rem; }
+  :is(.dip-page, .adm-page) :is(.adm-fld > span, .adm-badge, .adm-pill, .dip-tipo, .dip-esito, .dip-kpi-eti, .dip-tab-badge, .dip-faccia, .dip-mini-giorni, .dip-filiale, .adm-count,
+    .adm-mx-meta, .adm-mx-precedente, .adm-legenda, .dip-delta, .dip-tabella th, .adm-cella em, .dip-scelta span, .dip-scelta em, .dip-scaduta) { font-size: 12px; }
+  :is(.dip-page, .adm-page) .adm-fld > span { font-size: 13px; text-transform: none; letter-spacing: 0; }
+  :is(.dip-page, .adm-page) .adm-fld > span.dip-sub, :is(.dip-page, .adm-page) .adm-fld > span.adm-sub { font-weight: 400; }
+  :is(.dip-page, .adm-page) .dip-svg-asse { font-size: 12px; }
+  :is(.dip-page, .adm-page, .dip-finestra) .dip-campo > span:first-child { font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .dip-page .dip-scelta { font-size: 14px; min-height: 44px; text-transform: none; letter-spacing: 0; }
+  .dip-page .adm-form button.adm-btn { max-width: 100%; }
+  .adm-page .adm-btn[style*="auto"] { flex: 1 1 100%; justify-content: center; }
+  .dip-regola, .adm-regola { font-size: 14px; line-height: 1.45; padding-left: 10px; margin-bottom: 14px; }
+  .adm-avviso.con-pulsante { flex-wrap: wrap; }
+  .adm-avviso.con-pulsante .adm-btn { width: 100%; justify-content: center; }
+
+  /* ── 4. si preme ─────────────────────────────────────────────────────── */
+  :is(.dip-page, .adm-page, .dip-finestra, .dip-pannello) .adm-btn,
+  :is(.dip-page, .adm-page) .adm-tab { min-height: 44px; letter-spacing: 0.02em; }
+  .adm-btn.mini { padding-inline: 14px; }
+  /* minuscole: si leggono prima, e ci stanno in una riga */
+  :is(.dip-page, .adm-page, .dip-finestra, .dip-pannello) :is(.adm-btn, .adm-tab) { text-transform: none; letter-spacing: 0; font-size: 15px; }
+  .dip-fin-piede { gap: 8px; padding: 10px 14px; }
+  .dip-fin-piede .adm-btn { white-space: nowrap; padding-inline: 10px; }
+  .dip-fin-piede .adm-btn.ghost { flex: 0 1 auto; padding-inline: 18px; }
+  .adm-azioni { display: grid; gap: 8px; }
+  .adm-azioni .adm-btn { width: 100%; justify-content: center; }
+  :is(.dip-page, .adm-page, .dip-finestra, .dip-pannello) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select, textarea) { font-size: 16px !important; }
+  :is(.dip-page, .adm-page) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select) { min-height: 44px; }
+  :is(.dip-page, .adm-page) .adm-check { min-height: 44px; font-size: 15px; }
+  :is(.dip-page, .adm-page) .adm-check input { width: 22px; height: 22px; flex: none; }
+  .dip-mini-tutti { min-height: 44px; }
+  .dip-icona-scelta { min-width: 44px; min-height: 44px; }
+
+  /* ── moduli e filtri: una colonna, niente mezze righe ────────────────── */
+  .adm-form { padding: 14px; gap: 12px; }
+  .adm-form > .adm-btn.ghost:first-child { align-self: stretch !important; justify-content: center; }
+  .adm-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .adm-fld, .adm-fld.wide { min-width: 0; max-width: none !important; width: 100%; }
+  .adm-fld input:not([type="checkbox"]), .adm-fld select, .adm-fld textarea { width: 100%; }
+  .adm-filtri { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .adm-filtri > * { min-width: 0; width: 100%; justify-content: center; margin-left: 0 !important; }
+  .adm-filtri > input[type="search"] { grid-column: 1 / -1; }
+  .adm-filtri > :is(.adm-sub, .dip-sub) { padding-inline: 2px; }
+  .adm-filtri > .adm-btn { padding-inline: 8px; }
+  /* i filtri scritti dentro un modulo: stessa griglia */
+  .adm-form > div:has(> input[type="search"]) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; align-items: center; }
+  .adm-form > div:has(> input[type="search"]) > * { min-width: 0; width: 100%; margin-left: 0 !important; justify-content: flex-start; }
+  .adm-form > div:has(> input[type="search"]) > input[type="search"] { grid-column: 1 / -1; }
+  .adm-form > div:has(> input[type="search"]) > .adm-btn { justify-content: center; }
+  /* le file di scelte brevi (periodo, stato) scorrono invece di fare tre righe */
+  .adm-form > div:has(> .adm-tab), .adm-scelte { display: flex; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
+  .adm-form > div > .adm-tab, .adm-scelte > .adm-tab { flex: none; padding-inline: 14px; }
+
+  /* ── elenchi ─────────────────────────────────────────────────────────── */
+  .dip-annuncio { flex-wrap: wrap; gap: 10px; padding: 14px; }
+  .dip-annuncio .dip-annuncio-testo { flex: 1 1 calc(100% - 24px); }
+  .dip-annuncio-titolo { font-size: 17px; line-height: 1.25; }
+  .dip-annuncio-corpo { font-size: 16px; }
+  .dip-annuncio-azioni { flex: 1 1 100%; }
+  .dip-annuncio-azioni .adm-btn { flex: 1 1 0; justify-content: center; }
+  .dip-annuncio-azioni .adm-btn.pericolo { flex: 0 0 56px; }
+
+  /* Le righe che diventano schede: i numeri a due a due, il resto a tutta riga. */
+  .a-schede tr { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; padding: 14px; }
+  .a-schede td { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  .a-schede td:first-child { font-size: 17px; line-height: 1.25; padding-bottom: 6px; }
+  .a-schede td:first-child :is(.adm-sub, .dip-sub) { font-family: var(--font-body); font-weight: 400; font-size: 14px; }
+  .a-schede td.dip-num { grid-column: auto; display: flex !important; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .a-schede td.dip-num[data-etichetta]::before { min-width: 0; }
+  .a-schede td[data-etichetta]::before { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; padding-right: 8px; }
+  .a-schede td a[href^="tel:"], .a-schede td a[href^="mailto:"] { display: inline-flex; align-items: center; min-height: 40px; }
+  .a-schede .dip-tab-azioni { display: flex !important; width: 100%; padding-top: 12px; }
+
+  .adm-prop { gap: 10px; }
+  .adm-prop-apri { flex: 1 1 100%; }
+  .adm-prop-stato { margin-left: auto; min-width: 150px; }
+
+  /* Prodotti: foto e nome sopra, i pulsanti sotto in una griglia sola */
+  .adm-prod { display: grid !important; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .adm-prod .adm-prod-chi { grid-column: 2 / -1; min-width: 0 !important; }
+  .adm-prod .adm-num { font-size: 16px; }
+  .adm-prod .adm-prod-prezzo { grid-column: 1 / -1; text-align: left !important; }
+  .adm-prod .adm-btn { padding-inline: 8px; justify-content: center; }
+  .adm-prod .adm-btn:nth-of-type(odd) { grid-column: 1 / 3; }
+  .adm-prod .adm-btn:nth-of-type(even) { grid-column: 3; }
+
+  /* Prezzi: la colonna del prodotto non deve mangiarsi lo schermo. */
+  .adm-mx .adm-mx-prod { width: 148px; min-width: 148px; padding: 8px 10px; }
+  .adm-mx .adm-mx-prod .adm-item-thumb, .adm-mx .adm-mx-prod .adm-badge { display: none; }
+  .adm-mx-nome { white-space: normal; font-size: 14px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .adm-mx-col { width: 116px; min-width: 116px; }
+  .adm-mx thead th { padding: 8px; font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .adm-mx thead th.adm-mx-col > div + div { display: none; }
+  .adm-mx-val { min-height: 44px; display: flex; align-items: center; justify-content: flex-end; font-size: 16px; padding: 0 6px; }
+  .adm-mx-cell { padding: 2px 4px; }
+  .adm-mx-scroll { max-height: calc(100dvh - 200px); }
+  .adm-salvabarra { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); padding: 10px 14px; gap: 8px; }
+  .adm-salvabarra .adm-btn { flex: 1 1 auto; justify-content: center; }
+  .adm-salvabarra-testo { text-transform: none; letter-spacing: 0; }
+
+  /* Ricambi: il codice si tocca per copiarlo, il link porta alla lista delle auto */
+  .dip-page .ric-codice { min-height: 44px; padding-inline: 14px; }
+  .dip-page .ric-s-strada a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  .adm-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm-tabs > .adm-tab { justify-content: center; padding-inline: 8px; }
+  .adm-tabs > .adm-foglio-stato { grid-column: 1 / -1; }
+  .nav-int-striscia { margin: 0 0 12px; justify-content: stretch; }
+  .nav-int-striscia > * { flex: 1; justify-content: center; }
+}
+
+/* La spiegazione della pagina, chiusa (interno/Spiega.jsx). */
+.nav-int-spiega { margin: 0 0 12px; }
+.nav-int-spiega > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; color: var(--text-muted); font-family: var(--font-brand); font-weight: var(--fw-semibold, 600); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.nav-int-spiega > summary::-webkit-details-marker { display: none; }
+.nav-int-spiega > summary:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 2px; }
+.nav-int-spiega > p { margin: 2px 0 14px; }
+
+/* ── Il sito pubblico, per il personale che ci passa dal telefono ──────── */
+@media (max-width: 760px) {
+  /* Fuori dall'area interna resta solo la campanella, piccola e in fondo: due
+     tondi più il «torna su» coprivano i campi dei moduli. */
+  body:not(:has(.dip-giu)) .dip-feed { display: none; }
+  body:not(:has(.dip-giu)) .dip-camp { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.dip-camp) .cra-su { display: none !important; }
+}
+
+/* ── Tablet, e telefono di traverso: la pagina è quella del computer, ma lo
+      schermo è basso e si preme col dito. ─────────────────────────────── */
+@media (max-width: 1024px) {
+  .hdr-interna .hdr-utility, .hdr-interna .hdr-preventivo { display: none !important; }
+  .hdr-interna .hdr-barra { height: 54px !important; }
+  .hdr-interna .hdr-logo { height: 32px !important; }
+  .dip-page, .adm-page { padding-top: 18px; }
+  .dip-barra-btn { min-height: 44px; font-size: 13px; letter-spacing: 0; }
+  .dip-page, .adm-page, .dip-finestra, .dip-pannello { --fs-2xs: 0.8125rem; --fs-xs: 0.875rem; }
+  :is(.dip-page, .adm-page, .dip-finestra, .dip-pannello) :is(.adm-btn, .adm-tab) { min-height: 44px; }
+  :is(.dip-page, .adm-page, .dip-finestra, .dip-pannello) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select, textarea) { font-size: 16px !important; min-height: 44px; }
+  .adm-cella { min-height: 44px; }
+  .nav-int-sezione { padding-inline: 12px; }
+  .nav-int-tasto { width: 44px; height: 44px; }
+}
+
+/* ── Il negozio sul telefono ───────────────────────────────────────────── */
+@media (max-width: 760px) {
+  :root { --fs-2xs: 0.75rem; }                        /* 11 px erano troppo pochi anche nel sito pubblico */
+  .store-wrap { padding-inline: 16px; }
+  .store-iva button { padding-inline: 10px !important; }
+  #cra-cart-btn { padding-inline: 12px !important; }
+  .store-card small { font-size: 12px !important; }
+  .store-count { font-size: 14px; }
+  .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+  .tocca { min-height: 44px; }
+  .tocca { display: inline-flex !important; align-items: center; }
+  .store-iva button, .store-filters-toggle, .store-cat, .store-sub, .store-pill, .store-reset { min-height: 44px; }
+  .store-pill { padding-inline: 14px; }
+  .store-qta button, .store-togli { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .store-wrap :is(input, select) { font-size: 16px !important; min-height: 44px; }
+}
+
+/* ── Telefoni stretti ──────────────────────────────────────────────────── */
+@media (max-width: 370px) {
+  :root { --fs-5xl: 2.3rem; }
+  .hdr-barra { padding-inline: 12px !important; }
+  .hdr-mobile-controls { gap: 8px; }
+  .hdr .hdr-logo { height: 32px !important; }
+  .hdr-preventivo { padding-inline: 12px !important; }
+  .adm-prod .adm-btn svg:not(:only-child) { display: none; }
+}
+@media (max-width: 350px) {
+  .dip-rank-val { font-size: 14px !important; }
+  .dip-rank-barra, .dip-rank-trac { display: none; }
+  .a-schede tr { grid-template-columns: minmax(0, 1fr); }
+  .adm-filtri { grid-template-columns: minmax(0, 1fr); }
+}

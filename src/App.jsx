@@ -25,7 +25,8 @@ const { useState, useEffect } = React;
 
 const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "store", "admin", "interno"];
 
-/* Route = { page, param }: due pagine portano un segmento parametro.
+/* Route = { page, param }: tre pagine portano un segmento parametro
+   (#/admin/<pannello> apre il back-office già sul pannello giusto).
    #/store/<codice> è il dettaglio prodotto; #/interno/<modulo> apre l'area
    interna già sulla scheda giusta — serve ai segnalibri, alle notifiche
    push e all'atterraggio scelto da ciascuno. Un hash non-rotta (es. il
@@ -34,7 +35,7 @@ const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "st
 function routeFromHash() {
   const h = window.location.hash.replace(/^#\/?/, "");
   const [base, ...rest] = h.split("/");
-  if ((base === "store" || base === "interno") && rest.length) {
+  if ((base === "store" || base === "interno" || base === "admin") && rest.length) {
     return { page: base, param: decodeURIComponent(rest.join("/")) };
   }
   return { page: PAGES.includes(base) ? base : "home", param: null };
@@ -97,7 +98,8 @@ export default function App() {
      perché rispondono a domande diverse. */
   useEffect(() => {
     const dove = page === "store" ? "cra" : page === "interno" ? "interno" : "vetrina";
-    tracciaVisita(dove, routeKey(route));
+    /* Nell'area interna si segna la pagina, non quale cliente si è aperto. */
+    tracciaVisita(dove, page === "interno" || page === "admin" ? routeKey(route).split("/").slice(0, 2).join("/") : routeKey(route));
   }, [route, page]);
 
   /* Esegue lo scroll all'ancora SOLO dopo che la home è montata e impaginata. */
@@ -190,7 +192,7 @@ export default function App() {
         )}
         {page === "admin" && (
           <React.Suspense fallback={<ComingSoon title="Back-office" loading />}>
-            <Admin onNavigate={navigate} />
+            <Admin onNavigate={navigate} tab={route.param} />
           </React.Suspense>
         )}
         {page === "interno" && (

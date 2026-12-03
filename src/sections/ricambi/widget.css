@@ -1,0 +1,48 @@
+/* I riquadri degli strumenti (lampade, crociere, olio). Stanno nella propria pagina,
+   quindi separati dagli stili delle sezioni, che arrivano solo aprendole. */
+.ric-widget { display: grid; gap: 10px; align-content: start; }
+.ric-widget form { display: block; }
+.ric-widget-campo {
+  width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--text-strong); border-radius: 6px;
+  font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; color: var(--text-strong); background: var(--surface-card);
+}
+.ric-widget-campo::placeholder { color: var(--text-muted); font-weight: 500; }
+.ric-widget-campo:focus-visible, .ric-widget button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+.ric-widget-attacchi { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 760px) { .ric-widget-attacchi.sei { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ric-widget-attacco {
+  min-height: 44px; padding: 4px 2px; border: 2px solid var(--text-strong); border-radius: 6px; background: var(--surface-card);
+  color: var(--text-strong); cursor: pointer; font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 16px;
+}
+.ric-widget-attacco.on { background: var(--text-strong); color: var(--surface-card); }
+
+.ric-widget-numeri { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ric-widget-numeri div { display: grid; gap: 2px; align-content: start; padding: 8px; border-radius: 6px; background: var(--surface-subtle); text-align: center; }
+.ric-widget-numeri dd { margin: 0; font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 24px; line-height: 1; color: var(--text-strong); }
+.ric-widget-numeri .lista dd { color: #9a6400; }
+.ric-widget-numeri .no dd { color: var(--status-danger); }
+.ric-widget-numeri dt { font-size: 13px; line-height: 1.25; color: var(--text-muted); }
+
+.ric-widget-esempi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; color: var(--text-muted); }
+.ric-widget-esempi button {
+  min-height: 40px; padding: 4px 14px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-card);
+  color: var(--text-strong); cursor: pointer; font: inherit; font-weight: var(--fw-semibold, 600);
+}
+.ric-widget-righe { display: grid; gap: 6px; }
+.ric-widget-riga {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; min-height: 48px; padding: 6px 12px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card); color: var(--text-strong); text-align: left; font: inherit;
+}
+.ric-widget-riga:hover { border-color: var(--text-strong); }
+.ric-widget-riga b { font-family: var(--font-brand); font-weight: var(--fw-extrabold); font-size: 15px; overflow-wrap: anywhere; }
+.ric-widget-riga span { grid-column: 1; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.ric-widget-riga em { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: 14px; font-weight: var(--fw-bold); color: var(--text-muted); white-space: nowrap; }
+.ric-widget-riga em.uguale { color: var(--status-success); }
+.ric-widget-riga em.vecchio { grid-row: auto; color: var(--status-danger); font-size: 13px; }
+.ric-widget-nota { margin: 0; font-size: 14px; color: var(--text-muted); }
+.ric-widget-nota button { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-weight: var(--fw-bold); color: var(--cra-red); text-decoration: underline; }
+.ric-widget-tutti {
+  justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  color: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 15px; text-align: left;
+}

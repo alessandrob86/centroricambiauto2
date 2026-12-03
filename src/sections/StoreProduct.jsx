@@ -97,7 +97,7 @@ function StoreProductInner({ codice, onNavigate }) {
       <Container style={{ padding: "var(--space-5) var(--space-5) var(--space-9)" }}>
         <button onClick={() => onNavigate("store")} style={{
           display: "inline-flex", alignItems: "center", gap: "8px", background: "none", border: "none",
-          cursor: "pointer", padding: "6px 0", marginBottom: "var(--space-4)",
+          cursor: "pointer", padding: "6px 0", minHeight: "44px", marginBottom: "var(--space-3)",
           fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-xs)",
           textTransform: "uppercase", letterSpacing: "var(--ls-caps)", color: "var(--text-muted)",
         }}>
@@ -117,7 +117,7 @@ function StoreProductInner({ codice, onNavigate }) {
         )}
 
         {p && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "var(--space-6)", alignItems: "start" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: "var(--space-6)", alignItems: "start" }}>
             {/* galleria */}
             <div>
               <div style={{ background: "var(--surface-card)", border: "1px solid var(--border-subtle, #e2e0da)", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "320px", padding: "18px" }}>

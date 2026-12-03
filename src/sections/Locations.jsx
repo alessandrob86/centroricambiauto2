@@ -152,7 +152,7 @@ export function Locations() {
                 Dalla Lombardia alla Campania: seleziona una sede sulla mappa.
               </p>
             </div>
-            <Button variant="secondary" size="sm" onClick={reset}>Vedi tutte</Button>
+            <Button variant="secondary" size="sm" style={{ minHeight: "44px" }} onClick={reset}>Vedi tutte</Button>
           </div>
         </Reveal>
         <Reveal delay={120}>
@@ -256,7 +256,7 @@ export function Footer({ onNavigate }) {
     ] },
   ];
   return (
-    <footer style={{ background: "var(--surface-darker)", color: "var(--char-300)", paddingTop: "var(--space-10)" }}>
+    <footer className="piede-sito" style={{ background: "var(--surface-darker)", color: "var(--char-300)", paddingTop: "var(--space-10)" }}>
       <Container>
         <div className="footer-grid" style={{ display: "grid", gap: "var(--space-7)", paddingBottom: "var(--space-9)" }}>
           <div>

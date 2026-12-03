@@ -218,7 +218,7 @@ export function Header({ current, onNavigate }) {
   });
 
   return (
-    <header style={{
+    <header className={`hdr${current === "interno" || current === "admin" ? " hdr-interna" : ""}`} style={{
       position: "sticky", top: 0, zIndex: 50,
       background: solid ? "rgba(27, 32, 31, 0.96)" : "linear-gradient(180deg, rgba(15,18,17,0.62), rgba(15,18,17,0.18))",
       backdropFilter: "blur(14px)",
@@ -228,7 +228,7 @@ export function Header({ current, onNavigate }) {
       transition: "background var(--dur-slow) var(--ease-standard), border-color var(--dur-slow) var(--ease-standard), box-shadow var(--dur-slow) var(--ease-standard)",
     }}>
       {/* top utility bar */}
-      <div style={{ background: "transparent", color: "var(--char-300)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="hdr-utility" style={{ background: "transparent", color: "var(--char-300)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <Container style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--header-utility-h)", fontSize: "var(--fs-xs)" }}>
           <span className="hdr-utility-left" style={{ display: "inline-flex", alignItems: "center", gap: "16px", fontWeight: "var(--fw-semibold)", letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap" }}>
             {/* padding + margine negativo: area di tocco ≥44px senza alzare la barra */}
@@ -250,7 +250,7 @@ export function Header({ current, onNavigate }) {
         </Container>
       </div>
       {/* main bar */}
-      <Container style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--header-h)" }}>
+      <Container className="hdr-barra" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--header-h)" }}>
         <button onClick={() => go("home")} aria-label="Centro Ricambi Auto — Home" style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", flexShrink: 0 }}>
           <Logo variant="horizontal" onDark height={46} className="hdr-logo" />
         </button>
@@ -273,7 +273,7 @@ export function Header({ current, onNavigate }) {
 
         {/* controlli mobile: CTA primaria sempre visibile + hamburger */}
         <div className="hdr-mobile-controls">
-          <Button variant="primary" size="sm" style={{ minHeight: "44px" }} onClick={() => go("contatti")}>Preventivo</Button>
+          <Button variant="primary" size="sm" className="hdr-preventivo" style={{ minHeight: "44px" }} onClick={() => go("contatti")}>Preventivo</Button>
           <button onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "Chiudi menu" : "Apri menu"} aria-expanded={menuOpen}
             style={{ background: "none", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "var(--radius-sm)", cursor: "pointer", minWidth: "44px", minHeight: "44px", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--cra-white)" }}>
             <Icon name={menuOpen ? "x" : "menu"} size={20} color="var(--cra-white)" />

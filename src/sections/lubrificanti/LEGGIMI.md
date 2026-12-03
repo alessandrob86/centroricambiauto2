@@ -103,10 +103,39 @@ quali altre schermate ci sono:
 - **Listini e condizioni** (admin): listini caricati con le differenze, condizioni del marchio,
   coda delle alternative da confermare, segnalazioni, tetti di scorta, «chi vede cosa».
 
+## 4bis. Prezzi d'acquisto dal foglio Google (dal 27/11/2026)
+
+I prezzi d'acquisto si tengono nelle schede `acq_` del foglio Google «Listini L2F e acquisti», condiviso
+solo con chi deve vedere i costi e con l'account di servizio del sito (che lo può modificare). Dal
+27/11/2026 è il foglio unico: le sue schede batterie, lampade, lubrificanti, filtri, pastiglie sono i
+prezzi di vendita del catalogo L2F (le legge `sync-catalogo`, «Aggiorna dal foglio» nel pannello Prezzi,
+e alimentano il catalogo dei due siti); il vecchio «Listini L2F - MASTER» resta solo come archivio.
+
+- Una scheda per marchio, di nome `acq_` + il nome del marchio senza spazi (`acq_motul`, `acq_liquimoly`…).
+- Una riga per confezione: `Codice`, descrizione, `Litri`, una colonna per tipo di prezzo
+  («Listino €/L», «Netto €/L», «Netto base €/L», «Netto 10+1 €/L», «Giacenza finito €/L»; con «€/pz»
+  il prezzo è a confezione e si divide per i litri), `Valido dal` (vuota = dal giorno dell'aggiornamento).
+- In «Listini e condizioni», «Aggiorna dal foglio»: la edge function `acquisti-foglio` legge le schede,
+  la pagina confronta con i costi in vigore (`foglioAcquisti.js`) e mostra nuovi, modificati, invariati,
+  codici sconosciuti e righe da controllare (variazione oltre il 25%, €/L fuori da 0,50–100, date
+  future o precedenti al prezzo in vigore). Alla conferma la funzione SQL `mod_lub_applica_costi`
+  salva esattamente le modifiche mostrate, in una transazione: chiude il prezzo vecchio al giorno
+  prima, oppure corregge al suo posto il prezzo con la stessa data; registra il caricamento in
+  `mod_lub_import`.
+- Poi la funzione riscrive nel foglio, in fondo a ogni scheda, «Acquisto €/pz» (costo del comparatore,
+  con sconti e CONOU), «Vendita €/pz», «Margine %» (formula del foglio) e «Magazzino», e colora le righe
+  trattate in magazzino: Motul quelle del preventivo (voce «netto»), Liqui Moly quelle in ABC o in
+  giacenza, nessuna per gli altri marchi (regole in `foglioAcquisti.js`).
+- Si leggono solo i prezzi che il marchio usa (`voci_costo` delle sue condizioni): una colonna con un
+  altro tipo di prezzo è segnalata e ignorata. Se il marchio usa un solo prezzo e la scheda ha una sola
+  colonna di prezzo, quella colonna vale come quel prezzo e il sito ne corregge il titolo (così L2F:
+  il suo «listino» era in realtà il netto d'acquisto, rinominato «netto» il 27/11/2026).
+- L'id del foglio sta in `app_config.acquisti_spreadsheet_id`, mai nel codice.
+
 ## 5. Cosa NON fa (per ora)
 
-- Non legge i file dei listini (CSV/Excel) né l'export ABC del gestionale: arriva dopo. I dati di
-  partenza si caricano una volta nel database, da chi cura il sito.
+- Non legge l'export ABC del gestionale: la rotazione di partenza si carica una volta nel database,
+  da chi cura il sito.
 - Non manda l'ordine per email al fornitore: si stampa o si scarica.
 - Non cambia i prezzi del marchio della casa né il catalogo del sito.
 - Niente prezzi per categoria o per cliente: solo il prezzo di vendita base.

@@ -67,7 +67,7 @@ export function Button({
     fontWeight: "var(--fw-bold)",
     textTransform: "uppercase",
     letterSpacing: "var(--ls-caps)",
-    lineHeight: 1,
+    lineHeight: 1.15,
     borderRadius: "var(--radius-sm)",
     cursor: disabled ? "not-allowed" : "pointer",
     opacity: disabled ? 0.45 : 1,

@@ -1,11 +1,15 @@
 import React from "react";
 import { Icon } from "../components/Icon.jsx";
+import { TestataInterna, BarraGiu } from "./interno/Navigazione.jsx";
+import { sezioniVisibili, rotta } from "./interno/sezioni.js";
+import { useSchede, useSchermoPiccolo } from "./interno/moduli.js";
+import { Spiega } from "./interno/Spiega.jsx";
 import { useAuth } from "../lib/auth.jsx";
 import { Personale } from "./Personale.jsx";
+import { parsePrezzo } from "../lib/numeri.js";
 import { formatEuro, PLACEHOLDER_IMG, MAX_HERO, MAX_GRANDE } from "../lib/craCatalog.js";
 import {
-  getAllOfficine, updateOfficina, createOfficina,
-  getOfficine, getContaOfficine, getContaPerCategoria, getProvinceOfficine,
+  getContaPerCategoria,
   getCraOrders, updateOrderStato, ORDER_STATI, statoLabel,
   getAllProducts, getCategories, createProduct, updateProduct, deleteProduct, uploadProductImage,
   caricaSchedaProdotto,
@@ -14,13 +18,10 @@ import {
   getListini, createListino, updateListino, deleteListino, setListinoCategorie,
   getPrezziMatrice, getUltimoSync, saveListinoPrezzi, removeListinoPrezziBulk,
   saveNettiBaseL2f, getRigheCatalogo, setLineaSuCra,
-  getPrezziCliente, setPrezzoCliente, removePrezzoCliente,
   getAttivita,
   contaEtichetteLocali, caricaEtichette, spostaEtichette, baseEtichette,
   contaDocumentiLocali, caricaDocumenti, spostaDocumenti, baseDocumenti,
-  rinominaMedia, getTipiDocumento, mediaNonUsati, togliMediaNonUsati, mediaAppenaCaricati,
-  creaInvito, getInviti, annullaInvito, inviaInvito, agganciaOfficina, staccaOfficina,
-  agentiDelCliente, affidaCliente, togliAffido, getPersoneAttive,
+  rinominaMedia, mediaNonUsati, togliMediaNonUsati, mediaAppenaCaricati,
 } from "../lib/adminApi.js";
 
 /* ============================================================
@@ -299,7 +300,7 @@ function estremiAtt(periodo) {
 
 const nAtt = (n) => new Intl.NumberFormat("it-IT").format(Number(n) || 0);
 
-function Attivita({ setErr }) {
+function Attivita({ setErr, apriCliente }) {
   const [periodo, setPeriodo] = useState("90");
   const [vista, setVista] = useState("clienti");
   const [d, setD] = useState(null);
@@ -325,11 +326,11 @@ function Attivita({ setErr }) {
         ))}
       </div>
 
-      <p className="adm-regola">
+      <Spiega classe="adm-regola">
         Qui c'è solo chi ha fatto <b>l'accesso</b>: clienti dello Store e personale.
         Dei visitatori anonimi non teniamo nulla — nessun indirizzo IP, nessuna impronta
         del browser. Si registra un fatto, non una persona.
-      </p>
+      </Spiega>
 
       <div className="dip-kpi-riga" style={{ marginBottom: "var(--space-5)" }}>
         <div className="dip-kpi forte">
@@ -396,7 +397,7 @@ function Attivita({ setErr }) {
         <TabellaAtt vuoto="Nessun cliente è entrato in questo periodo."
           righe={d.clienti} chiave="officina_id"
           colonne={[
-            ["Cliente", (c) => <span>{c.cliente}<br /><span className="adm-sub">{c.codice} · {c.citta ?? "—"}</span></span>],
+            ["Cliente", (c) => <NomeCliente c={c} apri={apriCliente} />],
             ["Visite", (c) => nAtt(c.visite), true],
             ["Prodotti", (c) => nAtt(c.prodotti), true],
             ["Carrello", (c) => nAtt(c.carrelli), true],
@@ -408,14 +409,14 @@ function Attivita({ setErr }) {
 
       {vista === "dormienti" && (
         <React.Fragment>
-          <p className="adm-regola">
+          <Spiega classe="adm-regola">
             Hanno le credenziali ma non entrano. È l'elenco su cui telefonare — prima
             non esisteva da nessuna parte.
-          </p>
+          </Spiega>
           <TabellaAtt vuoto="Nessun cliente dormiente: entrano tutti."
             righe={d.dormienti} chiave="officina_id"
             colonne={[
-              ["Cliente", (c) => <span>{c.cliente}<br /><span className="adm-sub">{c.codice} · {c.citta ?? "—"}</span></span>],
+              ["Cliente", (c) => <NomeCliente c={c} apri={apriCliente} />],
               ["Contatti", (c) => <span className="adm-sub">{c.email ?? "—"}{c.telefono ? ` · ${c.telefono}` : ""}</span>],
               ["Proposte fatte", (c) => nAtt(c.ordini), true],
               ["Ultima volta", (c) => (
@@ -429,10 +430,10 @@ function Attivita({ setErr }) {
 
       {vista === "prodotti" && (
         <React.Fragment>
-          <p className="adm-regola">
+          <Spiega classe="adm-regola">
             <b>Guardati e non comprati</b>: il divario fra interesse e ordine. Un prodotto
             molto visto e poco messo nel carrello è un prezzo sbagliato o una scheda che non convince.
-          </p>
+          </Spiega>
           <TabellaAtt vuoto="Nessun prodotto guardato in questo periodo."
             righe={d.prodotti} chiave="codice"
             colonne={[
@@ -472,20 +473,29 @@ function Attivita({ setErr }) {
   );
 }
 
+/** Il nome del cliente porta alla sua scheda. */
+function NomeCliente({ c, apri }) {
+  return (
+    <button type="button" className="adm-nome-cliente" onClick={() => apri(c.officina_id)}>
+      {c.cliente}<br /><span className="adm-sub">{[c.codice, c.citta].filter(Boolean).join(" · ")}</span>
+    </button>
+  );
+}
+
 /** Tabella semplice: le colonne sono [intestazione, come si legge, numerica?]. */
 function TabellaAtt({ righe, colonne, chiave, vuoto }) {
   if (!righe.length) return <p className="adm-vuoto">{vuoto}</p>;
   return (
     <div className="dip-tab-scroll">
-      <table className="dip-tabella">
+      <table className="dip-tabella a-schede">
         <thead><tr>{colonne.map(([t, , num]) => (
           <th key={t} className={num ? "dip-num" : undefined}>{t}</th>
         ))}</tr></thead>
         <tbody>
           {righe.map((r) => (
             <tr key={r[chiave]}>
-              {colonne.map(([t, leggi, num]) => (
-                <td key={t} className={num ? "dip-num" : undefined}>{leggi(r)}</td>
+              {colonne.map(([t, leggi, num], i) => (
+                <td key={t} className={num ? "dip-num" : undefined} data-etichetta={i ? t : undefined}>{leggi(r)}</td>
               ))}
             </tr>
           ))}
@@ -500,17 +510,7 @@ const slug = (s) =>
   s.toLowerCase().trim().normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
-/** Prezzo scritto all'italiana → numero. "1.234,50" → 1234.5, "" → null.
- *  Se c'è una virgola, i punti sono separatori di migliaia: la conversione
- *  ingenua faceva diventare NaN "1.234,50", che veniva poi scartato in
- *  silenzio dal salvataggio. Stessa logica della Edge Function. */
-function parsePrezzo(v) {
-  let s = String(v ?? "").replace(/[€\s]/g, "");
-  if (!s) return null;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  const n = Number(s);
-  return Number.isFinite(n) && n >= 0 ? n : NaN;   // NaN = testo non valido
-}
+const Clienti = React.lazy(() => import("./clienti/index.jsx"));
 
 /** Id della colonna "prezzo base" nella matrice. */
 const BASE = "base";
@@ -674,7 +674,7 @@ function CategoryPicker({ categorie, value, onChange }) {
 }
 
 /* ---------- Matrice prezzi: una riga per prodotto, una colonna per
-   categoria cliente. È la stessa forma del foglio MASTER, così il pannello
+   categoria cliente. È la stessa forma del foglio «Listini L2F e acquisti», così il pannello
    e il foglio parlano la stessa lingua.
 
    Prestazioni: una sola cella per volta è un vero <input>; tutte le altre
@@ -793,153 +793,6 @@ function MatricePrezzi({ righe, colonne, valoreDi, baseDi, bloccoDi, bulk, cella
   );
 }
 
-/* Prezzi validi soltanto per QUESTO cliente.
- *
- * Le categorie cliente coprono i gruppi (nord, sud, vip…). Quando il prezzo è
- * di una officina sola, una colonna in più nella matrice non è la risposta:
- * con cento clienti diventa illeggibile, e comunque un prezzo speciale è un
- * fatto del cliente, non del catalogo. Quindi sta nella sua scheda.
- *
- * Ordine di precedenza, applicato dal database: prezzo dedicato al cliente →
- * prezzo della sua categoria → prezzo base.
- */
-function PrezziCliente({ officina, righe, categoriaNome, prezzoCorrente, onCambio }) {
-  const [stato, setStato] = useState(null);          // { listinoId, prezzi }
-  const [q, setQ] = useState("");
-  const [bozza, setBozza] = useState({});            // rigaId → testo digitato
-  const [busy, setBusy] = useState(false);
-  const [errore, setErrore] = useState(null);
-
-  useEffect(() => {
-    let vivo = true;
-    getPrezziCliente(officina.id)
-      .then((r) => { if (vivo) setStato(r); })
-      .catch(() => { if (vivo) setErrore("Non riesco a leggere i prezzi dedicati."); });
-    return () => { vivo = false; };
-  }, [officina.id]);
-
-  const indice = useMemo(() => new Map((righe ?? []).map((r) => [r.id, r])), [righe]);
-
-  /** Prezzi già impostati, con la riga di catalogo a cui si riferiscono. */
-  const impostati = useMemo(() => (stato?.prezzi ?? [])
-    .map((p) => ({ ...p, riga: indice.get(p.id) }))
-    .filter((p) => p.riga)
-    .sort((a, b) => String(a.riga.codice).localeCompare(String(b.riga.codice))),
-  [stato, indice]);
-
-  /** Ricerca nel catalogo, escludendo ciò che ha già un prezzo dedicato. */
-  const risultati = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return [];
-    const già = new Set((stato?.prezzi ?? []).map((p) => p.id));
-    return (righe ?? [])
-      .filter((r) => !già.has(r.id))
-      .filter((r) => t.split(/\s+/).every((w) => `${r.codice} ${r.nome}`.toLowerCase().includes(w)))
-      .slice(0, 8);
-  }, [righe, q, stato]);
-
-  const salva = async (riga, testo) => {
-    const prezzo = parsePrezzo(testo);
-    if (prezzo == null || Number.isNaN(prezzo)) { setErrore("Scrivi un prezzo valido, es. 19,90"); return; }
-    setBusy(true); setErrore(null);
-    try {
-      const listinoId = await setPrezzoCliente(officina.id, officina.ragione_sociale, riga.quale, riga.id, prezzo);
-      setStato((s) => ({
-        listinoId,
-        prezzi: [...(s?.prezzi ?? []).filter((p) => p.id !== riga.id), { quale: riga.quale, id: riga.id, prezzo }],
-      }));
-      setBozza((b) => ({ ...b, [riga.id]: "" }));
-      setQ("");
-      onCambio?.();          // il contatore sul pulsante vive fuori di qui
-    } catch { setErrore("Salvataggio non riuscito."); }
-    finally { setBusy(false); }
-  };
-
-  const togli = async (riga) => {
-    if (!stato?.listinoId) return;
-    setBusy(true); setErrore(null);
-    try {
-      await removePrezzoCliente(stato.listinoId, riga.quale, riga.id);
-      setStato((s) => ({ ...s, prezzi: (s?.prezzi ?? []).filter((p) => p.id !== riga.id) }));
-      onCambio?.();
-    } catch { setErrore("Rimozione non riuscita."); }
-    finally { setBusy(false); }
-  };
-
-  /* formatEuro(null) dice "su richiesta": in vetrina va bene, qui no. */
-  const cifra = (n) => (n == null ? "—" : formatEuro(n));
-
-  const senzaPrezzo = categoriaNome
-    ? `senza un prezzo qui, paga i prezzi della categoria ${categoriaNome.toUpperCase()}`
-    : "senza un prezzo qui, paga il prezzo base";
-
-  return (
-    <React.Fragment>
-      <p className="adm-sub" style={{ marginTop: "12px" }}>
-        Si scavalca la categoria un articolo alla volta: {senzaPrezzo}.
-      </p>
-
-      {errore && <p className="adm-sub" style={{ color: "var(--cra-red)" }}>{errore}</p>}
-
-      <label className="adm-fld" style={{ maxWidth: "460px" }}>
-        <span>Cerca l'articolo da prezzare</span>
-        <input type="search" value={q} placeholder="codice o nome, es. gdb1330 oppure pastiglie"
-          onChange={(e) => { setQ(e.target.value); setErrore(null); }} />
-      </label>
-
-      {q.trim() && risultati.length === 0 && (
-        <p className="adm-sub">Nessun articolo trovato (o ha già un prezzo qui sotto).</p>
-      )}
-
-      {risultati.map((r) => (
-        <div key={r.id} className="adm-row-head" style={{ gap: "10px", padding: "6px 0" }}>
-          <span style={{ flex: 1, minWidth: "200px" }}>
-            {r.nome}
-            <br />
-            <span className="adm-sub">
-              {r.codice}{r.variante ? " · formato" : ""} · prezzo attuale {cifra(prezzoCorrente(r))}
-            </span>
-          </span>
-          <input type="text" value={bozza[r.id] ?? ""} placeholder="prezzo dedicato" inputMode="decimal"
-            style={{ width: "130px", padding: "6px 8px", border: "var(--border-w-2) solid var(--border-strong)", fontVariantNumeric: "tabular-nums" }}
-            onChange={(e) => setBozza((b) => ({ ...b, [r.id]: e.target.value }))}
-            onKeyDown={(e) => { if (e.key === "Enter") salva(r, bozza[r.id]); }} />
-          <button className="adm-btn mini" disabled={busy || !String(bozza[r.id] ?? "").trim()}
-            onClick={() => salva(r, bozza[r.id])}>
-            <Icon name="save" size={13} /> Imposta
-          </button>
-        </div>
-      ))}
-
-      {stato === null ? <p className="adm-sub">Caricamento…</p> :
-        impostati.length === 0 ? <p className="adm-sub">Nessun prezzo speciale: {senzaPrezzo}.</p> : (
-          <div style={{ marginTop: "10px", borderTop: "1px solid var(--border-subtle, #e2e0da)" }}>
-            {impostati.map((p) => (
-              <div key={p.id} className="adm-row-head" style={{ gap: "10px", padding: "8px 0", borderBottom: "1px solid var(--border-subtle, #e2e0da)" }}>
-                <span style={{ flex: 1, minWidth: "200px" }}>
-                  {p.riga.nome}
-                  <br />
-                  <span className="adm-sub">
-                    {p.riga.codice}{p.riga.variante ? " · formato" : ""} · senza questo pagherebbe {cifra(prezzoCorrente(p.riga))}
-                  </span>
-                </span>
-                <input type="text" defaultValue={String(p.prezzo).replace(".", ",")} inputMode="decimal"
-                  aria-label={`Prezzo dedicato per ${p.riga.codice}`}
-                  style={{ width: "130px", padding: "6px 8px", border: "var(--border-w-2) solid var(--cra-gold)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}
-                  onBlur={(e) => { const v = parsePrezzo(e.target.value); if (v != null && !Number.isNaN(v) && v !== Number(p.prezzo)) salva(p.riga, e.target.value); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} />
-                <button className="adm-btn rosso mini" disabled={busy} onClick={() => togli(p.riga)}
-                  title="Togli il prezzo dedicato: torna a quello della categoria">
-                  <Icon name="trash-2" size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-    </React.Fragment>
-  );
-}
-
 /* Il cancello sta in un componente suo, e il pannello in un altro.
  *
  * Non è pignoleria: prima le due uscite anticipate stavano in mezzo, con
@@ -953,19 +806,25 @@ function PrezziCliente({ officina, righe, categoriaNome, prezzoCorrente, onCambi
  * cioè un difetto che si presenta a caso e a qualcun altro. Separando i due
  * componenti gli hook del pannello girano solo quando il cancello è già
  * passato: è la stessa condizione di prima, ma senza rami dentro. */
-export function Admin({ onNavigate }) {
-  const { loading, isAdmin, ruolo } = useAuth();
-  /* Il back-office non è più una porta sola. Manager e Finanza entrano, ma
-     trovano dentro una stanza sola: i clienti. Prezzi, prodotti, proposte,
-     impostazioni e personale restano dell'amministratore — e non sono
-     nascosti col foglio di stile: le chiamate che li riempiono, per loro, il
-     database le respinge comunque. */
-  const soloClienti = !isAdmin && (ruolo === "manager" || ruolo === "finanza");
+export function Admin({ onNavigate, tab = null }) {
+  const { loading, isAdmin, isStaff, ruolo } = useAuth();
+  /* I clienti stanno nell'area interna: chi arriva da un vecchio segnalibro
+     viene portato là. Restano qui solo per chi quella pagina non ce l'ha — un
+     amministratore che non è personale, o chi gestisce ma ha il modulo spento:
+     il diritto di gestire i clienti non dipende da una voce di menu. */
+  const gestisce = isAdmin || ruolo === "manager" || ruolo === "finanza";
+  const schede = useSchede();
+  const [pannello, cliente] = String(tab ?? "").split("/");
+  const altrove = !loading && isStaff && gestisce && schede.some((s) => s.codice === "clienti") && (pannello === "officine" || !isAdmin);
+  useEffect(() => {
+    if (altrove) onNavigate(`interno/clienti${cliente ? `/${cliente}` : ""}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [altrove, cliente]);
 
-  if (loading) {
+  if (loading || altrove) {
     return <section className="adm-page"><div className="adm-wrap"><p className="adm-state">Caricamento…</p></div></section>;
   }
-  if (!isAdmin && !soloClienti) {
+  if (!gestisce) {
     return (
       <section className="adm-page">
         <div className="adm-wrap">
@@ -980,40 +839,32 @@ export function Admin({ onNavigate }) {
     );
   }
 
-  return <PannelloAdmin />;
+  return <PannelloAdmin onNavigate={onNavigate} tabUrl={tab} />;
 }
 
 /* Il pannello vero. Qui dentro `loading` è per forza finito e `isAdmin` per
    forza vero: se li ricontrollasse sarebbe un dubbio senza motivo. */
-function PannelloAdmin() {
-  const { isAdmin, officina: mia, refreshOfficina } = useAuth();
-  // Chi entra per i clienti si apre direttamente sui clienti: aprirsi su una
-  // scheda che poi non esiste sarebbe un pannello vuoto al primo sguardo.
-  const [tab, setTab] = useState(isAdmin ? "prezzi" : "officine");
+const PANNELLI = ["prezzi", "prodotti", "officine", "ordini", "attivita", "impostazioni", "personale"];
+/** Il pannello da aprire: quello dell'indirizzo se esiste, altrimenti il primo. */
+const pannelloBuono = (t, isAdmin) => (!isAdmin ? "officine" : PANNELLI.includes(t) ? t : "prezzi");
+const RUOLI_BARRA = { admin: "Amministratore", manager: "Manager", finanza: "Finanza" };
+const iniziali = (p) => `${(p?.nome ?? "")[0] ?? ""}${(p?.cognome ?? "")[0] ?? ""}`.toUpperCase() || "—";
+
+function PannelloAdmin({ onNavigate, tabUrl }) {
+  const { isAdmin, isStaff, dipendente, ruolo } = useAuth();
+  const [pannello, clienteAperto = null] = String(tabUrl ?? "").split("/");
+  const [tab, setTabStato] = useState(() => pannelloBuono(pannello, isAdmin));
+  /* L'indirizzo segue il pannello (#/admin/ordini): il tasto Indietro torna
+     dov'eri e la barra dell'area interna accende la voce giusta. */
+  useEffect(() => { setTabStato(pannelloBuono(pannello, isAdmin)); }, [pannello, isAdmin]);
+  const apriCliente = (id) => onNavigate(`admin/officine/${id}`);   // chi ha la pagina nell'area interna ci viene portato
+  const setTab = (t) => { setTabStato(t); onNavigate("admin/" + t); };
+  const schedeBarra = useSchede();
+  const mobile = useSchermoPiccolo();
   const [err, setErr] = useState(null);
 
-  // officine — l'elenco è UNA PAGINA di risultati, non tutta l'anagrafica:
-  // dal caricamento del gestionale sono migliaia di righe.
-  const [officine, setOfficine] = useState(null);     // la pagina corrente
-  const [totaleOfficine, setTotaleOfficine] = useState(0);
-  const [contaStati, setContaStati] = useState({});
+  // quanti clienti ha ogni categoria: lo conta il database
   const [contaCat, setContaCat] = useState({});
-  const [savedId, setSavedId] = useState(null);
-  // Filtri dell'elenco clienti + quale pannello è aperto (uno per volta:
-  // con molti clienti tenerne aperti dieci riporta al muro di partenza).
-  const [cliQ, setCliQ] = useState("");
-  const [cliVista, setCliVista] = useState("con_accesso");
-  const [cliStato, setCliStato] = useState("");
-  const [cliCat, setCliCat] = useState("");
-  const [cliProv, setCliProv] = useState("");
-  const [cliPagina, setCliPagina] = useState(0);
-  const [cliPerPagina, setCliPerPagina] = useState(50);
-  const [province, setProvince] = useState([]);
-  const [cliBusy, setCliBusy] = useState(false);
-  const [cliAperta, setCliAperta] = useState(null);   // anagrafica aperta
-  const [cliPrezzi, setCliPrezzi] = useState(null);   // prezzi dedicati aperti
-  const [nuovaOff, setNuovaOff] = useState(null);     // form "nuova officina", null = chiuso
-  const [nuovaBusy, setNuovaBusy] = useState(false);
 
   // ordini
   const [orders, setOrders] = useState(null);
@@ -1055,9 +906,6 @@ function PannelloAdmin() {
 
   // categorie cliente + contenitori prezzi
   const [categorieCli, setCategorieCli] = useState([]);
-  /* I tre documenti non cambiano mentre si lavora: si leggono una volta. */
-  const [tipiDoc, setTipiDoc] = useState([]);
-  useEffect(() => { getTipiDocumento().then(setTipiDoc).catch(() => setTipiDoc([])); }, []);
   const [listini, setListini] = useState([]);
   const [catForm, setCatForm] = useState({ nome: "", colore: "#bd3432" });
   const [listForm, setListForm] = useState({ nome: "", priorita: 0 });
@@ -1079,69 +927,15 @@ function PannelloAdmin() {
     Promise.all([
       getCraOrders(), getAllProducts(), getCategories(),
       getCategorieCliente(), getListini(), getPrezziMatrice(), getUltimoSync(),
-      getContaOfficine(), getContaPerCategoria(), getProvinceOfficine(),
+      getContaPerCategoria(),
     ])
-      .then(([o, p, c, cc, l, mx, us, cs, ccat, pr]) => {
+      .then(([o, p, c, cc, l, mx, us, ccat]) => {
         setOrders(o); setProducts(p); setCategorie(c);
         setCategorieCli(cc); setListini(l); setMatrice(mx); setUltimoSync(us);
-        setContaStati(cs); setContaCat(ccat); setProvince(pr);
+        setContaCat(ccat);
       })
       .catch(() => setErr("Errore di caricamento. Ricarica la pagina."));
   }, [isAdmin]);
-
-  /* Chi entra per i clienti scarica solo quello che i clienti richiedono:
-     i nomi delle categorie e i tre contatori dei filtri. Chiedere anche
-     prezzi, prodotti e proposte vorrebbe dire cinque richieste respinte dal
-     database e un errore rosso in cima al pannello, per roba che comunque
-     non gli si mostra. */
-  useEffect(() => {
-    if (isAdmin) return;
-    Promise.all([
-      getCategorieCliente(), getContaOfficine(), getContaPerCategoria(), getProvinceOfficine(),
-    ])
-      .then(([cc, cs, ccat, pr]) => {
-        setCategorieCli(cc); setContaStati(cs); setContaCat(ccat); setProvince(pr);
-      })
-      .catch(() => setErr("Errore di caricamento. Ricarica la pagina."));
-  }, [isAdmin]);
-
-  /* L'elenco clienti si chiede al server a ogni cambio di filtro o di pagina,
-     non si filtra in memoria: le anagrafiche sono migliaia e PostgREST ne
-     restituisce comunque al massimo 1000 per chiamata. */
-  const filtriCli = useMemo(
-    () => ({ q: cliQ, vista: cliVista, stato: cliStato, categoria: cliCat, provincia: cliProv }),
-    [cliQ, cliVista, cliStato, cliCat, cliProv],
-  );
-
-  // Cambiare un filtro o la dimensione pagina riporta alla prima: restare
-  // a pagina 7 di un elenco che ora ne ha 2 mostrerebbe il vuoto.
-  useEffect(() => { setCliPagina(0); }, [filtriCli, cliPerPagina]);
-
-  useEffect(() => {
-    if (tab !== "officine") return undefined;
-    let vivo = true;
-    setCliBusy(true);
-    // Attesa mentre si digita: senza, ogni lettera sarebbe una richiesta.
-    const t = setTimeout(() => {
-      getOfficine({ ...filtriCli, limit: cliPerPagina, offset: cliPagina * cliPerPagina })
-        .then(({ righe, totale }) => {
-          if (!vivo) return;
-          setOfficine(righe); setTotaleOfficine(totale);
-        })
-        .catch(() => vivo && setErr("Non riesco a leggere l'elenco clienti."))
-        .finally(() => vivo && setCliBusy(false));
-    }, cliQ ? 400 : 0);
-    return () => { vivo = false; clearTimeout(t); };
-  }, [tab, filtriCli, cliPagina, cliPerPagina, cliQ]);
-
-  /** Rilegge la pagina corrente e i conteggi dopo una modifica. */
-  const ricaricaOfficine = useCallback(async () => {
-    const [{ righe, totale }, cs, ccat] = await Promise.all([
-      getOfficine({ ...filtriCli, limit: cliPerPagina, offset: cliPagina * cliPerPagina }),
-      getContaOfficine(), getContaPerCategoria(),
-    ]);
-    setOfficine(righe); setTotaleOfficine(totale); setContaStati(cs); setContaCat(ccat);
-  }, [filtriCli, cliPagina, cliPerPagina]);
 
   // Modifiche di prezzo non salvate: chiudere la pagina deve chiedere, non
   // buttare via in silenzio.
@@ -1160,46 +954,6 @@ function PannelloAdmin() {
       .catch(() => setErr("Caricamento del catalogo non riuscito."));
   }, [isAdmin, l2fRighe]);
 
-
-  /* ---------- officine ---------- */
-  const patchOfficina = (id, patch) =>
-    setOfficine((prev) => prev?.map((o) => (o.id === id ? { ...o, ...patch } : o)) ?? prev);
-
-  const saveOfficina = async (o) => {
-    try {
-      await updateOfficina(o.id, o);
-      await ricaricaOfficine();
-      // Se ho modificato la MIA anagrafica, aggiorna subito il contesto auth
-      // (menu Ecom, gate dello store) senza dover ricaricare la pagina.
-      if (o.id === mia?.id) await refreshOfficina();
-      setSavedId(o.id);
-      setTimeout(() => setSavedId((s) => (s === o.id ? null : s)), 1800);
-    } catch { setErr("Salvataggio non riuscito."); }
-  };
-
-  const VUOTA_OFF = {
-    ragione_sociale: "", codice_cliente: "", piva: "", email: "", telefono: "",
-    indirizzo: "", citta: "", provincia: "", cap: "", categoria_cliente: "",
-  };
-
-  const creaOfficina = async () => {
-    const f = nuovaOff ?? VUOTA_OFF;
-    if (!f.ragione_sociale.trim()) { setErr("La ragione sociale è obbligatoria."); return; }
-    setNuovaBusy(true); setErr(null);
-    try {
-      await createOfficina(f);
-      setNuovaOff(null);
-      // La nuova scheda è un'anagrafica: si mostra cercandola, così si vede
-      // subito che è stata creata. L'elenco lo ricarica l'effetto dei filtri.
-      setCliVista("anagrafica"); setCliStato(""); setCliCat(""); setCliProv("");
-      setCliQ(f.ragione_sociale.trim());
-      const [cs, ccat] = await Promise.all([getContaOfficine(), getContaPerCategoria()]);
-      setContaStati(cs); setContaCat(ccat);
-    } catch (e) {
-      const m = String(e?.message || "");
-      setErr(m.includes("codice_cliente") ? "Esiste già un cliente con questo codice." : "Creazione non riuscita.");
-    } finally { setNuovaBusy(false); }
-  };
 
   /* ---------- ordini ---------- */
   const onStato = async (id, stato) => {
@@ -1415,53 +1169,6 @@ function PannelloAdmin() {
     finally { setSyncBusy(false); }
   };
 
-  const ORIGINE_ETICHETTA = { cra: "reg. CRA", l2f: "reg. L2F", gestionale: "gestionale", manuale: "a mano" };
-  const origineBadge = (o) => (
-    <span className={`adm-badge ${o.origine === "cra" ? "oro" : "grigio"}`}>
-      {ORIGINE_ETICHETTA[o.origine] ?? o.origine}
-    </span>
-  );
-
-  /* ---------- elenco clienti ---------- */
-
-  /** La pagina arriva già filtrata e ordinata dal server; qui si fa salire in
-   *  cima solo chi è in attesa, perché sono gli unici che chiedono una
-   *  decisione e in fondo a un elenco si perderebbero. */
-  const officineFiltrate = useMemo(() => {
-    if (!officine) return null;
-    const peso = (o) => (o.stato === "in_attesa" ? 0 : o.stato === "attiva" ? 1 : o.stato === "sospesa" ? 2 : 3);
-    return [...officine].sort((a, b) =>
-      peso(a) - peso(b) || String(a.ragione_sociale ?? "").localeCompare(String(b.ragione_sociale ?? "")));
-  }, [officine]);
-
-  const nAttesa = contaStati.in_attesa ?? 0;
-  const nAnagrafiche = contaStati.anagrafica ?? 0;
-  const nConAccesso = (contaStati.attiva ?? 0) + (contaStati.in_attesa ?? 0) + (contaStati.sospesa ?? 0);
-  const filtroCliAttivo = !!cliQ.trim() || cliVista !== "con_accesso" || !!cliStato || !!cliCat || !!cliProv;
-  const azzeraFiltroCli = () => {
-    setCliQ(""); setCliVista("con_accesso"); setCliStato(""); setCliCat(""); setCliProv("");
-  };
-
-  const ultimaPagina = Math.max(0, Math.ceil(totaleOfficine / cliPerPagina) - 1);
-  /** Numeri di pagina da mostrare: le prime e le ultime, più un intorno
-   *  di quella corrente. Con 3.376 clienti e 25 per pagina sono 136 pagine:
-   *  disegnarle tutte sarebbe una barra lunga quanto lo schermo. */
-  const numeriPagina = useMemo(() => {
-    const dentro = new Set([0, ultimaPagina, cliPagina - 1, cliPagina, cliPagina + 1]);
-    if (cliPagina <= 2) [1, 2, 3].forEach((n) => dentro.add(n));
-    if (cliPagina >= ultimaPagina - 2) [ultimaPagina - 1, ultimaPagina - 2, ultimaPagina - 3].forEach((n) => dentro.add(n));
-    const n = [...dentro].filter((x) => x >= 0 && x <= ultimaPagina).sort((a, b) => a - b);
-    const out = [];
-    n.forEach((x, i) => { if (i && x - n[i - 1] > 1) out.push("…"); out.push(x); });
-    return out;
-  }, [cliPagina, ultimaPagina]);
-
-  /** Quanti prezzi dedicati ha un cliente, senza aprirgli il pannello. */
-  const nPrezziDedicati = useCallback((officinaId) => {
-    const cont = listini.find((l) => (l.officine ?? []).includes(officinaId));
-    return cont ? (cont.n_cra ?? 0) + (cont.n_l2f ?? 0) : 0;
-  }, [listini]);
-
   /* "Macro › Sottocategoria" leggibile per l'elenco prodotti */
   const catLabel = (id) => {
     if (!id) return "";
@@ -1566,24 +1273,13 @@ function PannelloAdmin() {
 
   /* ================= MATRICE PREZZI =================
      Righe = prodotti; colonne = PREZZO BASE + una per categoria cliente.
-     È la stessa forma del foglio MASTER. */
+     È la stessa forma del foglio «Listini L2F e acquisti». */
 
   /** Contenitore prezzi collegato a una categoria (nell'interfaccia non si nomina). */
   const contenitoreDi = useCallback(
     (catId) => listini.find((l) => (l.categorie ?? []).includes(catId)) ?? null,
     [listini],
   );
-
-  /** Che cosa paga oggi un'officina per una riga di catalogo: il prezzo della
-   *  sua categoria se c'è, altrimenti il prezzo base. Nella scheda cliente fa
-   *  vedere da quale cifra si parte, prima di scriverne una dedicata. */
-  const prezzoOggiPer = useCallback((officina) => {
-    const cont = contenitoreDi(officina.categoria_cliente);
-    return (riga) => {
-      const dedicato = cont ? matrice?.[riga.quale]?.[cont.id]?.[riga.id] : undefined;
-      return dedicato ?? riga.base ?? null;
-    };
-  }, [contenitoreDi, matrice]);
 
   /** Quali categorie sono alimentate dal foglio: verità dall'ultimo aggiornamento.
    *  Se non l'abbiamo ancora, si dichiara "a mano" e si avvisa: indovinare
@@ -1652,7 +1348,7 @@ function PannelloAdmin() {
    *
    *  Se serve un prezzo di categoria per un prodotto del foglio, si aggiunge
    *  la colonna nel foglio. Se serve un prezzo per UN cliente, si mette dalla
-   *  sua scheda in Officine: quello resta sempre possibile, ed è l'unico
+   *  sua scheda in Clienti: quello resta sempre possibile, ed è l'unico
    *  prezzo a mano ammesso su un prodotto del foglio. */
   const bloccoDi = useCallback((r) => !!r.fonte_listino, []);
 
@@ -1781,10 +1477,10 @@ function PannelloAdmin() {
     if (!window.confirm(`Elimino la categoria ${nome ?? id}?${dettaglio ? ` ${dettaglio[0].toUpperCase()}${dettaglio.slice(1)}.` : ""}`)) return;
     try {
       await deleteCategoriaCliente(id);
-      const [cc, o, l, mx] = await Promise.all([
-        getCategorieCliente(), getAllOfficine(), getListini(), getPrezziMatrice(),
+      const [cc, n, l, mx] = await Promise.all([
+        getCategorieCliente(), getContaPerCategoria(), getListini(), getPrezziMatrice(),
       ]);
-      setCategorieCli(cc); setOfficine(o); setListini(l); setMatrice(mx);
+      setCategorieCli(cc); setContaCat(n); setListini(l); setMatrice(mx);
     } catch { setErr("Eliminazione categoria non riuscita."); }
   };
 
@@ -1792,12 +1488,15 @@ function PannelloAdmin() {
   const creaListino = async () => {
     const nome = listForm.nome.trim();
     if (!nome) return;
+    /* Due passi, due messaggi. Prima un comando che non esiste più, dopo la
+       creazione, mandava tutto nel `catch`: «non riuscita» a cose fatte, e
+       chi riprovava creava un doppione. */
     try {
-      const id = await createListino({ nome, priorita: Number(listForm.priorita) || 0 });
-      setListForm({ nome: "", priorita: 0 });
-      setListini(await getListini());
-      setListinoAperto(id);
-    } catch { setErr("Creazione listino non riuscita."); }
+      await createListino({ nome, priorita: Number(listForm.priorita) || 0 });
+    } catch { setErr("Impossibile creare il contenitore prezzi. Riprova."); return; }
+    setListForm({ nome: "", priorita: 0 });
+    try { setListini(await getListini()); }
+    catch { setErr(`Contenitore prezzi «${nome}» creato, ma l'elenco non si è aggiornato. Ricarica la pagina.`); }
   };
   const salvaListino = async (l) => {
     try {
@@ -1806,9 +1505,21 @@ function PannelloAdmin() {
       setListini(await getListini());
     } catch { setErr("Salvataggio listino non riuscito."); }
   };
-  const eliminaListino = async (id) => {
+  /* I prezzi del contenitore se ne vanno con lui (cancellazione a cascata nel
+     database) e il catalogo è uno per i due siti: un clic solo era troppo poco. */
+  const eliminaListino = async (l) => {
+    const nPrezzi = (l.n_cra ?? 0) + (l.n_l2f ?? 0);
+    const diCliente = (l.officine ?? []).length > 0;
+    if (!window.confirm(
+      `Vuoi eliminare il contenitore prezzi «${l.nome}»?\n\n`
+      + (nPrezzi > 0
+        ? `Verranno eliminati anche i ${nPrezzi} prezzi al suo interno, dal CRA Store e dal sito L2F.`
+        : "Non contiene prezzi.")
+      + (diCliente ? " Sono i prezzi dedicati a un singolo cliente." : "")
+      + "\n\nQuesta operazione non si può annullare.",
+    )) return;
     try {
-      await deleteListino(id);
+      await deleteListino(l.id);
       setListini(await getListini());
       setMatrice(await getPrezziMatrice());
     } catch { setErr("Eliminazione del contenitore prezzi non riuscita."); }
@@ -1844,75 +1555,52 @@ function PannelloAdmin() {
     return out;
   }, [listini, categorieCli]);
 
+  /* La stessa barra dell'area interna: per chi lavora è un'area sola. */
+  const sezioni = sezioniVisibili(schedeBarra, { isAdmin, puoGestire: true });
+  const qui = { pagina: "admin", codice: tab };
+  const vaiVoce = (v) => onNavigate(rotta(v));
+
   return (
     <section className="adm-page">
+      {mobile && (
+        <BarraGiu sezioni={sezioni} qui={qui} vai={vaiVoce}
+          vaiProfilo={isStaff ? () => onNavigate("interno/profilo") : null} />
+      )}
       {/* La scheda Prezzi va da bordo a bordo: la matrice ha bisogno di tutto
           lo spazio disponibile. Le altre restano entro 1580px per leggibilità. */}
       <div className="adm-wrap" style={tab === "prezzi" ? { "--adm-max": "none" } : undefined}>
-        <header className="adm-head">
-          <div>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-2xs)", letterSpacing: "var(--ls-eyebrow)", textTransform: "uppercase", color: "var(--cra-red)" }}>
-              <Icon name="shield-check" size={14} /> Back-office CRA
-            </span>
-            <h1 className="adm-title">{isAdmin ? "Amministrazione" : "Clienti"}</h1>
-          </div>
-          {tab === "ordini" && orders?.length > 0 && (
-            <button className="adm-btn ghost" onClick={exportCsv}><Icon name="download" size={15} /> Esporta CSV</button>
-          )}
-        </header>
+        <TestataInterna sezioni={sezioni} qui={qui} vai={vaiVoce} mobile={mobile}
+          persona={`${dipendente?.nome ?? ""} ${dipendente?.cognome ?? ""}`.trim() || "Amministratore"}
+          sotto={RUOLI_BARRA[ruolo] ?? ""}
+          faccia={isStaff ? <span className="nav-int-iniziali">{iniziali(dipendente)}</span> : null}
+          vaiProfilo={() => onNavigate("interno/profilo")} />
 
-        <div className="adm-tabs">
-          {isAdmin && (
-            <React.Fragment>
-              <button className={`adm-tab ${tab === "prezzi" ? "active" : ""}`} onClick={() => setTab("prezzi")}>
-                <Icon name="tag" size={15} /> Prezzi
-              </button>
-              <button className={`adm-tab ${tab === "prodotti" ? "active" : ""}`} onClick={() => setTab("prodotti")}>
-                <Icon name="store" size={15} /> Prodotti {products && <span className="adm-count">{products.length}</span>}
-              </button>
-            </React.Fragment>
-          )}
-          <button className={`adm-tab ${tab === "officine" ? "active" : ""}`} onClick={() => setTab("officine")}>
-            <Icon name="building-2" size={15} /> Officine
-            {nConAccesso + nAnagrafiche > 0 && <span className="adm-count">{nConAccesso + nAnagrafiche}</span>}
-          </button>
-          {isAdmin && (
-            <React.Fragment>
-              <button className={`adm-tab ${tab === "ordini" ? "active" : ""}`} onClick={() => setTab("ordini")}>
-                <Icon name="package-check" size={15} /> Proposte {orders && <span className="adm-count">{orders.length}</span>}
-              </button>
-              <button className={`adm-tab ${tab === "attivita" ? "active" : ""}`} onClick={() => setTab("attivita")}>
-                <Icon name="users" size={15} /> Attività
-              </button>
-              <button className={`adm-tab ${tab === "impostazioni" ? "active" : ""}`} onClick={() => setTab("impostazioni")}>
-                <Icon name="cog" size={15} /> Impostazioni
-              </button>
-              {/* Persone e permessi: stava nell'area interna, ma la vedeva solo
-                  l'amministratore — sta con le altre cose che fa solo lui. */}
-              <button className={`adm-tab ${tab === "personale" ? "active" : ""}`} onClick={() => setTab("personale")}>
-                <Icon name="user-plus" size={15} /> Personale
-              </button>
-              <span className="adm-foglio-stato">
-                <Icon name="refresh-cw" size={13} />
-                Foglio MASTER · {ultimoSync?.quando
-                  ? `ultimo aggiornamento ${new Date(ultimoSync.quando).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
-                  : "mai aggiornato"}
-              </span>
-            </React.Fragment>
-          )}
-        </div>
+        {isAdmin && ["prezzi", "prodotti", "impostazioni", "ordini"].includes(tab) && (
+          <div className="nav-int-striscia">
+            {tab === "ordini"
+              ? orders?.length > 0 && <button className="adm-btn ghost" onClick={exportCsv}><Icon name="download" size={15} /> Esporta CSV</button>
+              : (
+                <span className="adm-foglio-stato">
+                  <Icon name="refresh-cw" size={13} />
+                  Foglio dei listini · {ultimoSync?.quando
+                    ? `ultimo aggiornamento ${new Date(ultimoSync.quando).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+                    : "mai aggiornato"}
+                </span>
+              )}
+          </div>
+        )}
 
         {err && <div className="adm-err" role="alert"><Icon name="alert-circle" size={15} /> {err}</div>}
 
         {/* Nota una tantum: la scheda Listini è sparita, va detto perché. */}
-        {notaVisibile && isAdmin && (
-          <div className="adm-avviso">
+        {notaVisibile && isAdmin && tab === "prezzi" && (
+          <div className="adm-avviso con-pulsante">
             <Icon name="alert-circle" size={16} />
             <div style={{ flex: 1 }}>
-              <b>Cosa è cambiato.</b> I listini non compaiono più come scheda a parte: ogni categoria
-              cliente ha i suoi prezzi e li trovi in <b>Prezzi</b> come colonne, esattamente come nel foglio MASTER.
+              <b>Cosa è cambiato.</b> I listini non sono più una scheda a parte: trovi i prezzi di ogni categoria
+              cliente come colonne in <b>Prezzi</b>, esattamente come nel foglio «Listini L2F e acquisti».
               I prodotti che arrivano dal foglio hanno il lucchetto su tutta la riga e si cambiano nel foglio
-              (per un solo cliente, dalla sua scheda in Officine); i prodotti che hai
+              (per un solo cliente, dalla sua scheda in Clienti); i prodotti che hai
               creato tu restano modificabili da qui.
             </div>
             <button className="adm-btn ghost mini" onClick={chiudiNota}>Ho capito</button>
@@ -1922,10 +1610,10 @@ function PannelloAdmin() {
         {/* ---------- PREZZI: la matrice ---------- */}
         {tab === "prezzi" && (
           <React.Fragment>
-            <p className="adm-regola">
-              Una riga per prodotto, una colonna per categoria cliente — la stessa forma del foglio MASTER.
+            <Spiega classe="adm-regola">
+              Una riga per prodotto, una colonna per categoria cliente: la stessa struttura del foglio «Listini L2F e acquisti».
               <b> I prezzi si salvano a mano con Salva; tutto il resto si salva subito.</b>
-            </p>
+            </Spiega>
 
             {/* su quale VETRINA sto impostando i prezzi (non di che marchio è il
                 prodotto: quelli del foglio sono tutti a marchio L2F) */}
@@ -2009,14 +1697,14 @@ function PannelloAdmin() {
                     esiste. */}
                 {spiega.colonna.dalFoglio ? (
                   <p style={{ margin: 0 }}>
-                    <b>{spiega.riga.nome}</b> arriva dal foglio MASTER, scheda <b>{spiega.riga.fonte_listino}</b>.
+                    <b>{spiega.riga.nome}</b> proviene dal foglio «Listini L2F e acquisti» (scheda <b>{spiega.riga.fonte_listino}</b>).
                     Questa cella è la colonna <b>{spiega.colonna.nome}</b>. Cambiala lì e premi
                     «Aggiorna dal foglio»: il pannello si riallinea da solo.
                   </p>
                 ) : (
                   <p style={{ margin: 0 }}>
-                    <b>{spiega.riga.nome}</b> arriva dal foglio MASTER, scheda <b>{spiega.riga.fonte_listino}</b>,
-                    e nel foglio <b>non c'è una colonna {spiega.colonna.nome}</b>. Per dare un prezzo
+                    <b>{spiega.riga.nome}</b> proviene dal foglio «Listini L2F e acquisti» (scheda <b>{spiega.riga.fonte_listino}</b>),
+                    ma manca la colonna <b>{spiega.colonna.nome}</b>. Per dare un prezzo
                     di categoria a questo prodotto, la colonna va aggiunta al foglio: scrivendolo
                     qui si aprirebbe una seconda verità sullo stesso articolo, e al prossimo
                     aggiornamento nessuno saprebbe più quale delle due vale.
@@ -2109,365 +1797,15 @@ function PannelloAdmin() {
           </React.Fragment>
         )}
 
-        {/* ---------- OFFICINE ---------- */}
+        {/* ---------- CLIENTI, per chi gestisce ma non ha la pagina nell'area interna ---------- */}
         {tab === "officine" && (
-          !officine ? <p className="adm-state">Caricamento…</p> : (
-            <React.Fragment>
-              <p className="adm-regola">
-                <b>Con accesso</b> sono i clienti che si sono registrati; <b>in anagrafica</b> quelli
-                caricati dal gestionale, che non hanno ancora un account. Quando uno si registra con la
-                sua partita IVA, si aggancia da solo alla scheda che ha già.
-              </p>
-
-              {/* Nuova officina: chiusa di default, come il form dei prodotti. */}
-              <div className="adm-form">
-                <button className="adm-btn ghost" style={{ alignSelf: "flex-start" }}
-                  onClick={() => setNuovaOff((f) => (f ? null : { ...VUOTA_OFF }))}>
-                  <Icon name={nuovaOff ? "chevron-up" : "plus"} size={14} /> Nuova officina
-                </button>
-                {nuovaOff && (
-                  <React.Fragment>
-                    <p className="adm-sub" style={{ margin: 0 }}>
-                      Nasce <b>in anagrafica</b>: nessun account, nessun accesso. Se un domani il titolare
-                      si registra con questa partita IVA, si collega a questa scheda.
-                    </p>
-                    <div className="adm-form-grid">
-                      {[
-                        ["ragione_sociale", "Ragione sociale *", "Officina Rossi Snc"],
-                        ["codice_cliente", "Cod. cliente (AS/400)", "es. 003912"],
-                        ["piva", "Partita IVA", "11 cifre"],
-                        ["email", "Email", "info@officina.it"],
-                        ["telefono", "Telefono", ""],
-                        ["indirizzo", "Indirizzo", "Via Roma 1"],
-                        ["citta", "Località", "Napoli"],
-                        ["provincia", "Provincia", "NA"],
-                        ["cap", "CAP", "80100"],
-                      ].map(([k, label, ph]) => (
-                        <label className="adm-fld" key={k}>
-                          <span>{label}</span>
-                          <input type="text" value={nuovaOff[k]} placeholder={ph}
-                            onChange={(e) => setNuovaOff((f) => ({ ...f, [k]: e.target.value }))} />
-                        </label>
-                      ))}
-                      <label className="adm-fld">
-                        <span>Categoria cliente</span>
-                        <select value={nuovaOff.categoria_cliente}
-                          onChange={(e) => setNuovaOff((f) => ({ ...f, categoria_cliente: e.target.value }))}>
-                          <option value="">— Nessuna (prezzo base)</option>
-                          {categorieCli.filter((c) => c.attiva).map((c) => (
-                            <option key={c.id} value={c.id}>{c.nome}</option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <div style={{ display: "flex", gap: "10px" }}>
-                      <button className="adm-btn" onClick={creaOfficina} disabled={nuovaBusy || !nuovaOff.ragione_sociale.trim()}>
-                        <Icon name="save" size={14} /> {nuovaBusy ? "Creo…" : "Crea officina"}
-                      </button>
-                      <button className="adm-btn ghost" onClick={() => setNuovaOff(null)}>Annulla</button>
-                    </div>
-                  </React.Fragment>
-                )}
-              </div>
-
-              <div className="adm-filtri">
-                <input type="search" value={cliQ} placeholder="Cerca cliente, email, città, codice, P.IVA…"
-                  onChange={(e) => setCliQ(e.target.value)} />
-                <select value={cliVista} onChange={(e) => { setCliVista(e.target.value); setCliStato(""); }}>
-                  <option value="con_accesso">Con accesso ({nConAccesso})</option>
-                  <option value="anagrafica">In anagrafica ({nAnagrafiche})</option>
-                  <option value="tutti">Tutti ({nConAccesso + nAnagrafiche})</option>
-                </select>
-                {cliVista !== "anagrafica" && (
-                  <select value={cliStato} onChange={(e) => setCliStato(e.target.value)}>
-                    <option value="">Tutti gli stati</option>
-                    <option value="in_attesa">In attesa{nAttesa ? ` (${nAttesa})` : ""}</option>
-                    <option value="attiva">Attive</option>
-                    <option value="sospesa">Sospese</option>
-                  </select>
-                )}
-                <select value={cliProv} onChange={(e) => setCliProv(e.target.value)}>
-                  <option value="">Tutte le province</option>
-                  {province.map((p) => <option key={p.sigla} value={p.sigla}>{p.sigla} ({p.n})</option>)}
-                </select>
-                <select value={cliCat} onChange={(e) => setCliCat(e.target.value)}>
-                  <option value="">Tutte le categorie</option>
-                  <option value="__senza">Senza categoria</option>
-                  {categorieCli.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                </select>
-                <select value={cliPerPagina} onChange={(e) => setCliPerPagina(Number(e.target.value))}
-                  aria-label="Righe per pagina">
-                  <option value={25}>25 per pagina</option>
-                  <option value={50}>50 per pagina</option>
-                  <option value={100}>100 per pagina</option>
-                </select>
-                {filtroCliAttivo && (
-                  <button className="adm-btn ghost mini" onClick={azzeraFiltroCli}><Icon name="x" size={13} /> Azzera</button>
-                )}
-                <span className="adm-sub" style={{ marginLeft: "auto" }}>
-                  {cliBusy ? "cerco…" : totaleOfficine === 0 ? "nessun risultato"
-                    : `${cliPagina * cliPerPagina + 1}–${Math.min((cliPagina + 1) * cliPerPagina, totaleOfficine)} di ${totaleOfficine}`}
-                </span>
-              </div>
-
-              {officineFiltrate.length === 0 ? (
-                <p className="adm-state">
-                  {cliBusy ? "Cerco…" : "Nessun cliente con questi filtri."}
-                  {!cliBusy && cliVista === "con_accesso" && nAnagrafiche > 0 && (
-                    <React.Fragment>
-                      <br />
-                      <button className="adm-btn ghost mini" style={{ marginTop: "10px" }}
-                        onClick={() => setCliVista("tutti")}>
-                        Cerca anche fra le {nAnagrafiche} anagrafiche senza accesso
-                      </button>
-                    </React.Fragment>
-                  )}
-                </p>
-              ) :
-                officineFiltrate.map((o) => {
-                  const cat = categorieCli.find((c) => c.id === o.categoria_cliente);
-                  const anagrafica = cliAperta === o.id;
-                  const prezzi = cliPrezzi === o.id;
-                  const nDedicati = nPrezziDedicati(o.id);
-                  const siti = [o.cra_abilitata && "CRA", o.l2f_abilitata && "L2F"].filter(Boolean).join(" · ");
-                  const statoPill = o.stato === "attiva" ? "attiva"
-                    : o.stato === "in_attesa" ? "attesa"
-                      : o.stato === "sospesa" ? "sospesa" : "spenta";
-                  return (
-                    <div key={o.id} className={`adm-cli ${anagrafica || prezzi ? "aperta" : ""}`}>
-                      <div className="adm-cli-head">
-                        <span className="adm-cli-id">
-                          <span className="adm-cli-nome">
-                            {o.ragione_sociale}
-                            {o.is_admin && <span className="adm-badge oro">admin</span>}
-                            {origineBadge(o)}
-                          </span>
-                          <span className="adm-cli-meta" title={`${o.email ?? ""}${o.piva ? ` · ${o.piva}` : ""}`}>
-                            {o.email ?? "—"}{o.citta ? ` · ${o.citta}` : ""}{o.codice_cliente ? ` · ${o.codice_cliente}` : ""}
-                          </span>
-                        </span>
-
-                        {/* Come sta il cliente, senza aprire niente. */}
-                        <span className="adm-cli-stato">
-                          <span className={`adm-pill ${statoPill}`} title={o.stato === "anagrafica" ? "Caricata dal gestionale: non ha mai chiesto l'accesso" : undefined}>
-                            {o.stato === "attiva" ? "attiva"
-                              : o.stato === "in_attesa" ? "in attesa"
-                                : o.stato === "sospesa" ? "sospesa" : "senza accesso"}
-                          </span>
-                          <span className={`adm-pill ${cat ? "" : "spenta"}`} title="Categoria cliente">
-                            <span className="adm-pill-punto" style={{ background: cat?.colore || "var(--border-strong)" }} />
-                            {cat?.nome ?? "prezzo base"}
-                          </span>
-                          <span className={`adm-pill ${siti ? "" : "spenta"}`} title="Siti su cui può entrare">
-                            {siti || "nessun sito"}
-                          </span>
-                        </span>
-
-                        <span className="adm-cli-azioni">
-                          {/* Il prezzo concordato con un cliente è la cosa più
-                              delicata che ci sia qui dentro: resta a chi
-                              amministra. Chi gestisce i clienti cambia
-                              anagrafica, stato, categoria e agente. */}
-                          {isAdmin && (
-                            <button className="adm-btn ghost mini" aria-expanded={prezzi}
-                              onClick={() => { setCliPrezzi(prezzi ? null : o.id); setCliAperta(null); }}
-                              title="Prezzi validi solo per questo cliente">
-                              <Icon name="tag" size={13} /> Prezzi
-                              {nDedicati > 0 && <span className="adm-count">{nDedicati}</span>}
-                              <Icon name={prezzi ? "chevron-up" : "chevron-down"} size={13} />
-                            </button>
-                          )}
-                          <button className="adm-btn ghost mini" aria-expanded={anagrafica}
-                            onClick={() => { setCliAperta(anagrafica ? null : o.id); setCliPrezzi(null); }}>
-                            <Icon name="pencil" size={13} /> Anagrafica
-                            <Icon name={anagrafica ? "chevron-up" : "chevron-down"} size={13} />
-                          </button>
-                        </span>
-                      </div>
-
-                      {anagrafica && (
-                        <div className="adm-cli-pannello">
-                          <div className="adm-fields">
-                            <label className="adm-fld wide">
-                              <span>Ragione sociale</span>
-                              <input type="text" value={o.ragione_sociale ?? ""}
-                                onChange={(e) => patchOfficina(o.id, { ragione_sociale: e.target.value })} />
-                            </label>
-                            <label className="adm-fld">
-                              <span>Stato</span>
-                              <select value={o.stato} onChange={(e) => patchOfficina(o.id, { stato: e.target.value })}>
-                                <option value="anagrafica" disabled={!!o.user_id}>Senza accesso</option>
-                                <option value="in_attesa">In attesa</option>
-                                <option value="attiva">Attiva</option>
-                                <option value="sospesa">Sospesa</option>
-                              </select>
-                              {!o.user_id && (
-                                <span className="adm-sub" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
-                                  nessun account collegato: non può entrare
-                                </span>
-                              )}
-                            </label>
-                            <label className="adm-fld">
-                              <span>Cod. cliente (AS/400)</span>
-                              <input type="text" value={o.codice_cliente ?? ""} placeholder="es. 003912"
-                                onChange={(e) => patchOfficina(o.id, { codice_cliente: e.target.value })} />
-                            </label>
-                            <label className="adm-fld">
-                              <span>Partita IVA</span>
-                              <input type="text" value={o.piva ?? ""} placeholder="11 cifre"
-                                onChange={(e) => patchOfficina(o.id, { piva: e.target.value })} />
-                            </label>
-                            <label className="adm-fld">
-                              <span>Email</span>
-                              <input type="text" value={o.email ?? ""} disabled={!!o.user_id}
-                                title={o.user_id ? "È la credenziale d'accesso: si cambia da Supabase" : undefined}
-                                onChange={(e) => patchOfficina(o.id, { email: e.target.value })} />
-                            </label>
-                            <label className="adm-fld">
-                              <span>Telefono</span>
-                              <input type="text" value={o.telefono ?? ""}
-                                onChange={(e) => patchOfficina(o.id, { telefono: e.target.value })} />
-                            </label>
-                            <label className="adm-fld wide">
-                              <span>Indirizzo</span>
-                              <input type="text" value={o.indirizzo ?? ""}
-                                onChange={(e) => patchOfficina(o.id, { indirizzo: e.target.value })} />
-                            </label>
-                            <label className="adm-fld">
-                              <span>Località</span>
-                              <input type="text" value={o.citta ?? ""}
-                                onChange={(e) => patchOfficina(o.id, { citta: e.target.value })} />
-                            </label>
-                            <label className="adm-fld" style={{ minWidth: "80px" }}>
-                              <span>Prov.</span>
-                              <input type="text" value={o.provincia ?? ""} style={{ width: "70px" }}
-                                onChange={(e) => patchOfficina(o.id, { provincia: e.target.value })} />
-                            </label>
-                            <label className="adm-fld" style={{ minWidth: "90px" }}>
-                              <span>CAP</span>
-                              <input type="text" value={o.cap ?? ""} style={{ width: "90px" }}
-                                onChange={(e) => patchOfficina(o.id, { cap: e.target.value })} />
-                            </label>
-                            <label className="adm-fld">
-                              <span>Categoria cliente</span>
-                              <select value={o.categoria_cliente ?? ""}
-                                onChange={(e) => patchOfficina(o.id, { categoria_cliente: e.target.value || null })}>
-                                <option value="">— Nessuna</option>
-                                {categorieCli.filter((c) => c.attiva).map((c) => (
-                                  <option key={c.id} value={c.id}>{c.nome}</option>
-                                ))}
-                              </select>
-                              {/* La conseguenza, non solo l'impostazione */}
-                              <span className="adm-sub" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
-                                {o.categoria_cliente
-                                  ? `vede i prezzi della categoria ${(cat?.nome ?? o.categoria_cliente).toUpperCase()}`
-                                  : "nessuna categoria: vede il prezzo base"}
-                              </span>
-                            </label>
-                            <label className="adm-fld">
-                              <span>Documento abituale</span>
-                              <select value={o.documento_predefinito ?? ""}
-                                onChange={(e) => patchOfficina(o.id, { documento_predefinito: e.target.value || null })}>
-                                <option value="">— Nessuno</option>
-                                {tipiDoc.map((t) => (
-                                  <option key={t.codice} value={t.codice}>{t.codice} — {t.nome}</option>
-                                ))}
-                              </select>
-                              {/* La conseguenza, non solo l'impostazione */}
-                              <span className="adm-sub" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
-                                {o.documento_predefinito
-                                  ? "proposto all'agente a ogni proposta d'ordine"
-                                  : "l'agente dovrà sceglierlo ogni volta"}
-                              </span>
-                            </label>
-                            <div className="adm-fld">
-                              <span>Abilitazione siti</span>
-                              <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", padding: "8px 0" }}>
-                                <label className="adm-check">
-                                  <input type="checkbox" checked={!!o.cra_abilitata}
-                                    onChange={(e) => patchOfficina(o.id, { cra_abilitata: e.target.checked })} /> CRA Store
-                                </label>
-                                <label className="adm-check">
-                                  <input type="checkbox" checked={!!o.l2f_abilitata}
-                                    onChange={(e) => patchOfficina(o.id, { l2f_abilitata: e.target.checked })} /> L2F
-                                </label>
-                              </div>
-                            </div>
-                            <div className="adm-fld" style={isAdmin ? undefined : { display: "none" }}>
-                              <span>Ruolo</span>
-                              <div style={{ padding: "8px 0" }}>
-                                <label className="adm-check" title={o.id === mia?.id ? "Non puoi rimuovere il ruolo admin a te stesso" : "Accesso completo ai back-office CRA e L2F"}>
-                                  <input type="checkbox" checked={!!o.is_admin} disabled={o.id === mia?.id}
-                                    onChange={(e) => {
-                                      if (e.target.checked && !window.confirm(
-                                        `Rendere "${o.ragione_sociale}" amministratore?\n\nAvrà accesso completo ai back-office di CRA e L2F: tutte le officine, gli ordini, i prodotti e i corsi.`,
-                                      )) return;
-                                      patchOfficina(o.id, { is_admin: e.target.checked });
-                                    }} /> Admin back-office
-                                </label>
-                              </div>
-                            </div>
-                            <button className="adm-btn" onClick={() => saveOfficina(o)}>
-                              {savedId === o.id ? <React.Fragment><Icon name="check" size={14} /> Salvato</React.Fragment> : <React.Fragment><Icon name="save" size={14} /> Salva</React.Fragment>}
-                            </button>
-                          </div>
-                          {o.stato === "in_attesa" && (
-                            <p className="adm-sub" style={{ marginTop: "10px", marginBottom: 0 }}>
-                              <Icon name="clock" size={12} color="var(--cra-gold)" /> All'attivazione si abilita in automatico il sito di registrazione ({o.origine === "cra" ? "CRA Store" : "L2F"}).
-                            </p>
-                          )}
-                          <Accesso officina={o} setErr={setErr} onCambio={ricaricaOfficine} />
-                          <Agenti officina={o} setErr={setErr} />
-                        </div>
-                      )}
-
-                      {prezzi && (
-                        <div className="adm-cli-pannello">
-                          {!l2fRighe ? <p className="adm-sub">Caricamento del catalogo…</p> : (
-                            <PrezziCliente
-                              officina={o}
-                              righe={l2fRighe}
-                              categoriaNome={cat?.nome ?? null}
-                              prezzoCorrente={prezzoOggiPer(o)}
-                              onCambio={async () => { try { setListini(await getListini()); } catch { /* il contatore si aggiorna al prossimo caricamento */ } }}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-              {ultimaPagina > 0 && (
-                <nav className="adm-pagine" aria-label="Pagine dell'elenco clienti">
-                  <button className="adm-btn ghost mini" disabled={cliPagina === 0 || cliBusy}
-                    onClick={() => setCliPagina(cliPagina - 1)} aria-label="Pagina precedente">
-                    <Icon name="chevron-left" size={13} />
-                  </button>
-                  {numeriPagina.map((n, i) => (n === "…"
-                    ? <span key={`gap${i}`} className="adm-sub" style={{ padding: "0 4px" }}>…</span>
-                    : (
-                      <button key={n} disabled={cliBusy}
-                        className={`adm-btn mini ${n === cliPagina ? "" : "ghost"}`}
-                        aria-current={n === cliPagina ? "page" : undefined}
-                        onClick={() => setCliPagina(n)}>
-                        {n + 1}
-                      </button>
-                    )))}
-                  <button className="adm-btn ghost mini" disabled={cliPagina >= ultimaPagina || cliBusy}
-                    onClick={() => setCliPagina(cliPagina + 1)} aria-label="Pagina successiva">
-                    <Icon name="chevron-right" size={13} />
-                  </button>
-                  <span className="adm-sub" style={{ marginLeft: "8px" }}>
-                    pagina {cliPagina + 1} di {ultimaPagina + 1}
-                  </span>
-                </nav>
-              )}
-            </React.Fragment>
-          )
+          <React.Suspense fallback={<p className="adm-state">Caricamento…</p>}>
+            <Clienti base="admin/officine" aperto={clienteAperto} onNavigate={onNavigate} dipendente={dipendente} ruolo={ruolo} isAdmin={isAdmin}
+              vaiA={isStaff ? (dove) => onNavigate("interno/" + dove) : undefined} />
+          </React.Suspense>
         )}
 
-        {/* ---------- PROPOSTE CRA ---------- */}
+        {/* ---------- ORDINI DAL NEGOZIO ---------- */}
         {tab === "ordini" && (
           !orders ? <p className="adm-state">Caricamento…</p> :
           orders.length === 0 ? <p className="adm-state">Nessuna proposta d'ordine ricevuta.</p> :
@@ -2475,19 +1813,20 @@ function PannelloAdmin() {
             const isOpen = openOrder === o.id;
             return (
               <div key={o.id} className="adm-row">
-                <div className="adm-row-head">
-                  <button onClick={() => setOpenOrder(isOpen ? null : o.id)} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", flex: 1, padding: 0 }}>
-                    <span className="adm-num">{o.numero}</span>
-                    <span className="adm-sub">
-                      {o.officine?.ragione_sociale ?? "—"}
-                      {o.officine?.codice_cliente ? ` · ${o.officine.codice_cliente}` : ""}
-                      {" · "}{new Date(o.created_at).toLocaleDateString("it-IT")}
+                <div className="adm-row-head adm-prop">
+                  <button type="button" className="adm-prop-apri" onClick={() => setOpenOrder(isOpen ? null : o.id)} aria-expanded={isOpen}>
+                    <span className="adm-prop-chi">
+                      <b>{o.officine?.ragione_sociale ?? "—"}</b>
+                      <span className="adm-sub">
+                        {o.numero}
+                        {o.officine?.codice_cliente ? ` · cliente ${o.officine.codice_cliente}` : ""}
+                        {" · "}{new Date(o.created_at).toLocaleDateString("it-IT")}
+                      </span>
                     </span>
-                    <Icon name={isOpen ? "chevron-left" : "chevron-right"} size={14} color="var(--text-muted, #5c6462)" />
+                    <Icon name={isOpen ? "chevron-down" : "chevron-right"} size={18} color="var(--text-muted, #5c6462)" />
                   </button>
-                  <span className="adm-num" style={{ fontVariantNumeric: "tabular-nums" }}>{formatEuro(o.totale_listino)}</span>
-                  <select value={o.stato} onChange={(e) => onStato(o.id, e.target.value)}
-                    style={{ fontFamily: "var(--font-body)", fontSize: "var(--fs-xs)", padding: "8px 10px", border: "var(--border-w-2) solid var(--border-strong)" }}>
+                  <span className="adm-prop-totale">{formatEuro(o.totale_listino)}</span>
+                  <select value={o.stato} onChange={(e) => onStato(o.id, e.target.value)} aria-label={`Stato della proposta ${o.numero}`} className="adm-prop-stato">
                     {ORDER_STATI.map((s) => <option key={s} value={s}>{statoLabel(s)}</option>)}
                   </select>
                 </div>
@@ -2502,7 +1841,12 @@ function PannelloAdmin() {
                       </div>
                     ))}
                     {o.note && <p className="adm-sub" style={{ marginTop: "10px" }}>Note: {o.note}</p>}
-                    <p className="adm-sub" style={{ marginBottom: 0 }}>{o.officine?.email}{o.officine?.telefono ? ` · ${o.officine.telefono}` : ""}{o.officine?.citta ? ` · ${o.officine.citta}` : ""}</p>
+                    <p className="adm-sub adm-prop-contatti">
+                      {o.officine?.telefono && <a href={`tel:${String(o.officine.telefono).replace(/\s+/g, "")}`}><Icon name="phone" size={14} /> {o.officine.telefono}</a>}
+                      {o.officine?.email && <a href={`mailto:${o.officine.email}`}><Icon name="mail" size={14} /> {o.officine.email}</a>}
+                      {o.officine?.citta && <span>{o.officine.citta}</span>}
+                      {o.officine?.id && <button type="button" className="adm-btn ghost mini" onClick={() => apriCliente(o.officine.id)}><Icon name="building-2" size={14} /> Apri il cliente</button>}
+                    </p>
                   </div>
                 )}
               </div>
@@ -2513,10 +1857,10 @@ function PannelloAdmin() {
         {/* ---------- PRODOTTI ---------- */}
         {tab === "prodotti" && (
           <React.Fragment>
-            <p className="adm-regola">
+            <Spiega classe="adm-regola">
               Qui gestisci l'anagrafica: nome, foto, descrizione, reparto, tag, visibilità.
               <b> I prezzi si modificano nella scheda Prezzi.</b>
-            </p>
+            </Spiega>
 
             {prodottoOk && (
               <div className="adm-ok"><Icon name="check-circle-2" size={15} /> {prodottoOk}</div>
@@ -2528,7 +1872,7 @@ function PannelloAdmin() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
                 <button type="button" onClick={() => setFormAperto((v) => !v)}
                   aria-expanded={formAperto}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "none", border: "none", padding: 0, cursor: "pointer",
+                  style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "none", border: "none", padding: 0, minHeight: "44px", cursor: "pointer",
                     fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", textTransform: "uppercase",
                     fontSize: "var(--fs-xs)", letterSpacing: "var(--ls-caps)", color: "var(--text-strong)" }}>
                   <Icon name={editingId ? "pencil" : "plus"} size={14} color="var(--cra-red)" />
@@ -2542,7 +1886,7 @@ function PannelloAdmin() {
                 <p className="adm-sub" style={{ margin: 0 }}>
                   {editingId
                     ? "Apri per vedere i campi di questo prodotto."
-                    : "Apri per creare un prodotto a mano (i prodotti L2F arrivano dal foglio MASTER)."}
+                    : "Apri per creare un prodotto manualmente (i prodotti L2F provengono dal foglio «Listini L2F e acquisti»)."}
                 </p>
               )}
 
@@ -2663,8 +2007,8 @@ function PannelloAdmin() {
               </div>
               {!editingId && (
                 <p className="adm-sub" style={{ margin: 0 }}>
-                  ⚠️ Se questo codice compare nel foglio MASTER, al prossimo aggiornamento il prodotto
-                  passerà sotto il foglio e il prezzo scritto qui verrà sovrascritto.
+                  ⚠️ Se questo codice è presente nel foglio «Listini L2F e acquisti», al prossimo aggiornamento il prodotto
+                  verrà gestito da lì e il prezzo inserito qui sarà sovrascritto.
                 </p>
               )}
               <label className="adm-fld"><span>Tag di ricerca (separati da virgola)</span>
@@ -2815,11 +2159,11 @@ function PannelloAdmin() {
                   && matrice.prod?.[c.listinoId]?.[p.id] != null).length;
                 return (
                 <div key={p.id} className="adm-row">
-                  <div className="adm-row-head">
+                  <div className="adm-row-head adm-prod">
                     <img className="adm-item-thumb" src={p.immagine || PLACEHOLDER_IMG} alt="" loading="lazy" />
-                    <span style={{ flex: 1, minWidth: "160px" }}>
+                    <span className="adm-prod-chi" style={{ flex: 1, minWidth: "160px" }}>
                       <span className="adm-num">{p.nome}</span>{" "}
-                      <span className={`adm-badge ${p.marchio === "L2F" ? "oro" : "grigio"}`}>{p.marchio}</span>{" "}
+                      {p.marchio && <span className={`adm-badge ${p.marchio === "L2F" ? "oro" : "grigio"}`}>{p.marchio}</span>}{" "}
                       <span className={`adm-badge ${p.fonte_listino ? "oro" : "grigio"}`}>
                         {p.fonte_listino ? `dal foglio · ${p.fonte_listino}` : "a mano"}
                       </span>{" "}
@@ -2847,7 +2191,7 @@ function PannelloAdmin() {
                         {p.tags?.length ? ` · #${p.tags.join(" #")}` : ""}
                       </span>
                     </span>
-                    <span className="adm-sub" style={{ textAlign: "right", minWidth: "150px" }}>
+                    <span className="adm-sub adm-prod-prezzo" style={{ textAlign: "right", minWidth: "150px" }}>
                       Base {formatEuro(p.prezzo)}
                       <br />
                       {dedicati === 0 ? "nessun prezzo dedicato" : `${dedicati} prezz${dedicati === 1 ? "o" : "i"} dedicat${dedicati === 1 ? "o" : "i"}`}
@@ -2858,14 +2202,14 @@ function PannelloAdmin() {
                     </button>
                     <button className="adm-btn ghost mini" onClick={() => editProduct(p)}><Icon name="pencil" size={13} /> Modifica</button>
                     <button className="adm-btn ghost mini" onClick={() => toggleProduct(p)}>{p.attivo ? "Nascondi" : "Pubblica"}</button>
-                    <button className="adm-btn rosso mini" onClick={() => removeProduct(p.id, p.nome)} aria-label={`Elimina ${p.nome}`}><Icon name="trash-2" size={14} /></button>
+                    <button className="adm-btn ghost mini pericolo" onClick={() => removeProduct(p.id, p.nome)} aria-label={`Elimina ${p.nome}`}><Icon name="trash-2" size={14} /></button>
                   </div>
                 </div>
               );})}
           </React.Fragment>
         )}
 
-        {tab === "attivita" && <Attivita setErr={setErr} />}
+        {tab === "attivita" && <Attivita setErr={setErr} apriCliente={apriCliente} />}
 
         {/* ---------- IMPOSTAZIONI: categorie cliente, foglio, uso avanzato ---------- */}
         {tab === "impostazioni" && (
@@ -2874,11 +2218,11 @@ function PannelloAdmin() {
             <EtichetteProdotto setErr={setErr} />
 
             {/* ===== categorie cliente ===== */}
-            <p className="adm-regola">
+            <Spiega classe="adm-regola">
               Una <b>categoria cliente</b> è un gruppo di officine con prezzi propri. Ogni officina ne ha
-              una sola; chi non ne ha vede il <b>prezzo base</b>. Nel foglio MASTER ogni categoria è una
+              una sola; chi non ne ha vede il <b>prezzo base</b>. Nel foglio «Listini L2F e acquisti» ogni categoria è una
               colonna con lo stesso nome.
-            </p>
+            </Spiega>
 
             <div className="adm-form">
               <b style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", fontSize: "var(--fs-xs)", letterSpacing: "var(--ls-caps)" }}>
@@ -2908,7 +2252,10 @@ function PannelloAdmin() {
 
             {categorieCli.length === 0 ? <p className="adm-state">Nessuna categoria: creane una qui sopra.</p> :
               categorieCli.map((c) => {
-                const nClienti = (officine ?? []).filter((o) => o.categoria_cliente === c.id).length;
+                /* Contati dal database su tutta l'anagrafica. Prima si contavano le
+                   righe dell'elenco aperto in quel momento: quasi sempre zero, e
+                   si eliminava una categoria credendola vuota. */
+                const nClienti = (contaCat[c.id]?.conAccesso ?? 0) + (contaCat[c.id]?.anagrafiche ?? 0);
                 const cont = contenitoreDi(c.id);
                 const nCra = cont ? Object.keys(matrice.prod?.[cont.id] ?? {}).length : 0;
                 const nL2f = cont ? Object.keys(matrice.var?.[cont.id] ?? {}).length : 0;
@@ -2982,7 +2329,7 @@ function PannelloAdmin() {
             {/* ===== aggiornamento dal foglio ===== */}
             <div className="adm-form" style={{ marginTop: "var(--space-6)" }}>
               <b style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", fontSize: "var(--fs-xs)", letterSpacing: "var(--ls-caps)" }}>
-                <Icon name="refresh-cw" size={14} color="var(--cra-red)" /> Aggiorna dal foglio MASTER
+                <Icon name="refresh-cw" size={14} color="var(--cra-red)" /> Aggiorna dal foglio dei listini
               </b>
               <ol className="adm-sub" style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "3px" }}>
                 <li>I prodotti con un codice del foglio prendono da lì il <b>prezzo base</b>.</li>
@@ -3146,7 +2493,7 @@ function PannelloAdmin() {
                         <br />
                         <span className="adm-sub">
                           {l.n_cra} prezzi sul CRA Store · {l.n_l2f} sul sito L2F
-                          {(l.officine ?? []).length > 0 && " · si gestisce dalla scheda del cliente, in Officine"}
+                          {(l.officine ?? []).length > 0 && " · si gestisce dalla scheda del cliente, in Clienti"}
                         </span>
                       </span>
                       <label className="adm-fld" style={{ margin: 0 }}>
@@ -3159,7 +2506,7 @@ function PannelloAdmin() {
                           onChange={(e) => patchListino(l.id, { attivo: e.target.checked })} /> Attivo
                       </label>
                       <button className="adm-btn ghost mini" onClick={() => salvaListino(l)}><Icon name="save" size={13} /> Salva</button>
-                      <button className="adm-btn rosso mini" onClick={() => eliminaListino(l.id)} aria-label={`Elimina ${l.nome}`}>
+                      <button className="adm-btn rosso mini" onClick={() => eliminaListino(l)} aria-label={`Elimina ${l.nome}`}>
                         <Icon name="trash-2" size={14} />
                       </button>
                     </div>
@@ -3173,7 +2520,7 @@ function PannelloAdmin() {
                     {(l.officine ?? []).length > 0 ? (
                       <p className="adm-sub" style={{ marginTop: "10px" }}>
                         Vale solo per il cliente a cui è intestato, non per una categoria.
-                        I suoi prezzi si cambiano dalla scheda del cliente, in <b>Officine</b>.
+                        I suoi prezzi si cambiano dalla scheda del cliente, in <b>Clienti</b>.
                       </p>
                     ) : (
                       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginTop: "10px" }}>
@@ -3204,333 +2551,3 @@ function PannelloAdmin() {
   );
 }
 
-/* ============================================================
-   CHI SEGUE QUESTO CLIENTE
-
-   Fino a ieri l'affido si poteva solo PRENDERE: un rappresentante si
-   costruiva il portafoglio da sé, e non c'era modo, per chi amministra, di
-   dire «questo lo segue lui». Senza quello un area manager non può ricevere
-   clienti, che era il punto della richiesta.
-
-   Più nomi sulla stessa officina sono ammessi — capita che la lavorino in
-   due — e ogni volta che succede parte un avviso: la condivisione va bene,
-   ma non deve succedere di nascosto.
-   ============================================================ */
-function Agenti({ officina, setErr }) {
-  const [chi, setChi] = React.useState(null);
-  const [persone, setPersone] = React.useState([]);
-  const [scelta, setScelta] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-
-  const carica = React.useCallback(async () => {
-    try { setChi(await agentiDelCliente(officina.id)); } catch { setChi([]); }
-  }, [officina.id]);
-
-  React.useEffect(() => { carica(); }, [carica]);
-  React.useEffect(() => {
-    getPersoneAttive().then(setPersone).catch(() => setPersone([]));
-  }, []);
-
-  /* Chi lo segue già sparisce dall'elenco: offrire di affidarlo a chi ce
-     l'ha già è un'azione che non fa niente, e non si capisce perché. */
-  const disponibili = React.useMemo(() => {
-    const presi = new Set((chi ?? []).map((x) => x.dipendente_id));
-    return persone.filter((x) => !presi.has(x.id));
-  }, [persone, chi]);
-
-  const affida = async () => {
-    if (!scelta) return;
-    const nome = persone.find((x) => x.id === scelta);
-    const etichetta = nome ? `${nome.nome ?? ""} ${nome.cognome ?? ""}`.trim() : "questa persona";
-    if ((chi ?? []).length > 0 && !window.confirm(
-      `${officina.ragione_sociale} lo segue già ${(chi ?? []).map((x) => x.persona).join(", ")}.\n\n`
-      + `Lo affido anche a ${etichetta}? Non toglie niente a nessuno: lo vedono tutti. `
-      + "Parte un avviso all'amministrazione.",
-    )) return;
-    setBusy(true); setErr(null);
-    try { await affidaCliente(officina.id, scelta); setScelta(""); await carica(); }
-    catch (e) { setErr(String(e?.message || "Non riesco ad affidare il cliente.")); }
-    finally { setBusy(false); }
-  };
-
-  const togli = async (r) => {
-    if (!window.confirm(
-      `Tolgo ${officina.ragione_sociale} a ${r.persona}?\n\n`
-      + "Non lo vedrà più nel suo elenco e non potrà mandargli proposte. "
-      + "Gli esiti già registrati restano.",
-    )) return;
-    setBusy(true); setErr(null);
-    try { await togliAffido(officina.id, r.dipendente_id); await carica(); }
-    catch (e) { setErr(String(e?.message || "Non riesco a togliere l'affido.")); }
-    finally { setBusy(false); }
-  };
-
-  return (
-    <div className="adm-accesso">
-      <b className="adm-accesso-titolo">
-        <Icon name="users" size={13} color="var(--cra-red)" /> Chi lo segue
-      </b>
-
-      {chi === null ? <p className="adm-sub adm-accesso-testo">Carico…</p>
-        : chi.length === 0 ? (
-          <p className="adm-sub adm-accesso-testo">
-            Nessuno. Un rappresentante può prenderselo da solo dall'area interna,
-            oppure lo affidi tu qui sotto.
-          </p>
-        ) : (
-          chi.map((r) => (
-            <div key={r.dipendente_id} className="adm-invito">
-              <b>{r.persona}</b>
-              <span className="adm-sub">
-                {r.ruolo}{r.filiale ? ` · ${r.filiale}` : ""} · dal {dataInvito(r.dal)}
-              </span>
-              <button className="adm-btn ghost mini" style={{ marginLeft: "auto" }}
-                disabled={busy} onClick={() => togli(r)} aria-label={`Togli ${officina.ragione_sociale} a ${r.persona}`}>
-                <Icon name="x" size={12} />
-              </button>
-            </div>
-          ))
-        )}
-
-      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginTop: "8px" }}>
-        <select value={scelta} onChange={(e) => setScelta(e.target.value)} style={{ minWidth: "200px" }}>
-          <option value="">— Affida a…</option>
-          {disponibili.map((x) => (
-            <option key={x.id} value={x.id}>
-              {`${x.nome ?? ""} ${x.cognome ?? ""}`.trim()}{x.zone?.nome ? ` · ${x.zone.nome}` : ""}
-            </option>
-          ))}
-        </select>
-        <button className="adm-btn" disabled={!scelta || busy} onClick={affida}>
-          <Icon name="plus" size={13} /> {busy ? "Affido…" : "Affida"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================
-   ACCESSO — come un cliente entra, e a quale scheda finisce.
-
-   Tre situazioni, tre facce diverse dello stesso riquadro:
-   · l'anagrafica senza account   -> si genera un codice d'invito;
-   · la registrazione senza codice cliente -> si fonde con l'anagrafica vera;
-   · la scheda già a posto        -> si dice solo com'è messa.
-
-   Il codice sostituisce la partita IVA come chiave. La P.IVA stava sulle
-   fatture di tutti: bastava conoscerla per farsi consegnare la scheda di un
-   cliente vero, con dentro codice cliente, fascia di prezzo e agente.
-   ============================================================ */
-function Accesso({ officina, onCambio, setErr }) {
-  /* Staccare un accesso è l'unico gesto di questo riquadro che resta
-     dell'amministratore: gli altri li fa anche chi gestisce i clienti. */
-  const { isAdmin } = useAuth();
-  const [inviti, setInviti] = React.useState(null);
-  const [busy, setBusy] = React.useState(false);
-  const [copiato, setCopiato] = React.useState(null);
-  const [cerca, setCerca] = React.useState("");
-  const [trovate, setTrovate] = React.useState(null);
-
-  const collegata = !!officina.user_id;
-  const daAgganciare = collegata && !officina.codice_cliente;
-
-  const caricaInviti = React.useCallback(async () => {
-    try { setInviti(await getInviti(officina.id)); } catch { setInviti([]); }
-  }, [officina.id]);
-
-  React.useEffect(() => { if (!collegata) caricaInviti(); }, [collegata, caricaInviti]);
-
-  /* La ricerca dell'anagrafica: mezzo secondo di silenzio e poi si chiede,
-     perché l'elenco è di tremila righe e non si filtra nel browser. */
-  React.useEffect(() => {
-    if (!daAgganciare || cerca.trim().length < 3) { setTrovate(null); return undefined; }
-    const t = setTimeout(async () => {
-      try {
-        const r = await getOfficine({ q: cerca.trim(), vista: "anagrafica", limit: 8 });
-        setTrovate(r.righe ?? []);
-      } catch { setTrovate([]); }
-    }, 500);
-    return () => clearTimeout(t);
-  }, [cerca, daAgganciare]);
-
-  const nuovoInvito = async () => {
-    setBusy(true); setErr(null);
-    try { await creaInvito({ officinaId: officina.id }); await caricaInviti(); }
-    catch (e) { setErr(String(e?.message || "Non riesco a creare l'invito.")); }
-    finally { setBusy(false); }
-  };
-
-  /* Copiare il solo codice non basta: chi lo riceve deve sapere dove
-     metterlo. Negli appunti finisce l'invito intero, pronto da incollare in
-     WhatsApp. L'indirizzo si prende da dove sta girando il sito, così il
-     giorno che punterai il dominio vero il testo cambia da solo. */
-  const testoInvito = (c) => testoInvitoCliente(officina.ragione_sociale, c);
-
-  const copia = async (c) => {
-    try {
-      await navigator.clipboard.writeText(testoInvito(c));
-      setCopiato(c);
-      setTimeout(() => setCopiato(null), 2200);
-    } catch { setErr("Il browser non mi lascia copiare: selezionalo a mano."); }
-  };
-
-  const manda = async (c) => {
-    if (!officina.email) { setErr("Questa scheda non ha un'email: aggiungila qui sopra."); return; }
-    setBusy(true); setErr(null);
-    try {
-      await inviaInvito(c);
-      await caricaInviti();
-    } catch (e) { setErr(String(e?.message || "L'email non è partita.")); }
-    finally { setBusy(false); }
-  };
-
-  const aggancia = async (anagrafica) => {
-    if (!window.confirm(
-      `Fondere "${officina.ragione_sociale}" nella scheda di "${anagrafica.ragione_sociale}"?\n\n` +
-      `L'accesso e i recapiti passano sull'anagrafica; codice cliente, fascia di prezzo e agente ` +
-      `restano quelli dell'anagrafica. La scheda doppia viene cancellata. Non si torna indietro.`,
-    )) return;
-    setBusy(true); setErr(null);
-    try { await agganciaOfficina(officina.id, anagrafica.id); onCambio?.(); }
-    catch (e) { setErr(String(e?.message || "Aggancio non riuscito.")); }
-    finally { setBusy(false); }
-  };
-
-  const stacca = async () => {
-    if (!window.confirm(
-      `Staccare l'accesso da "${officina.ragione_sociale}"?\n\n` +
-      `La scheda torna a essere una semplice anagrafica. L'utenza resta viva: ` +
-      `per farla rientrare servirà un invito nuovo.`,
-    )) return;
-    setBusy(true); setErr(null);
-    try { await staccaOfficina(officina.id); onCambio?.(); }
-    catch (e) { setErr(String(e?.message || "Non riesco a staccare l'accesso.")); }
-    finally { setBusy(false); }
-  };
-
-  const aperti = (inviti ?? []).filter((i) => !i.usato_il && new Date(i.scade_il) > new Date());
-
-  return (
-    <div className="adm-accesso">
-      <b className="adm-accesso-titolo">
-        <Icon name="key-round" size={13} color="var(--cra-red)" /> Accesso
-      </b>
-
-      {!collegata && (
-        <React.Fragment>
-          <p className="adm-sub adm-accesso-testo">
-            Questa scheda non ha un account. Genera un codice e daglielo: quando si registrerà
-            indicandolo, si troverà collegato <b>a questa</b> scheda, con il suo codice cliente e la
-            sua fascia di prezzo. Vale una volta sola e scade dopo trenta giorni.
-          </p>
-          {aperti.map((i) => (
-            <div key={i.codice} className="adm-invito">
-              <code className="adm-invito-codice">{i.codice}</code>
-              <span className="adm-sub">
-                {i.inviato_il
-                  ? `inviato il ${dataInvito(i.inviato_il)}`
-                  : "non ancora inviato"}
-                {" · scade il "}{dataInvito(i.scade_il)}
-              </span>
-              <span style={{ marginLeft: "auto", display: "inline-flex", gap: "6px", flexWrap: "wrap" }}>
-                {/* Due strade sole. L'email parte dal sistema col mittente
-                    verificato dell'azienda; «copia» mette negli appunti
-                    l'invito già scritto, da incollare a mano su WhatsApp. */}
-                <button type="button" className="adm-btn mini" onClick={() => manda(i.codice)}
-                  disabled={busy || !officina.email}
-                  title={officina.email ? `Manda a ${officina.email}` : "Questa scheda non ha un'email"}>
-                  <Icon name="mail" size={13} /> {i.inviato_il ? "rimanda" : "email"}
-                </button>
-                <button type="button" className="adm-btn ghost mini" onClick={() => copia(i.codice)}>
-                  <Icon name={copiato === i.codice ? "check" : "copy"} size={13} />
-                  {copiato === i.codice ? "invito copiato" : "copia"}
-                </button>
-                <button type="button" className="adm-btn ghost mini" title="Ritira questo codice"
-                  onClick={async () => {
-                    try { await annullaInvito(i.codice); await caricaInviti(); }
-                    catch { setErr("Non riesco a ritirare il codice."); }
-                  }}>
-                  <Icon name="x" size={13} />
-                </button>
-              </span>
-            </div>
-          ))}
-          <button type="button" className="adm-btn mini" onClick={nuovoInvito} disabled={busy}>
-            <Icon name="plus" size={13} /> {aperti.length ? "Un altro codice" : "Genera il codice d'invito"}
-          </button>
-        </React.Fragment>
-      )}
-
-      {daAgganciare && (
-        <React.Fragment>
-          <p className="adm-sub adm-accesso-testo">
-            Si è registrato per conto suo, senza codice: è una scheda nuova, senza codice cliente.
-            Se corrisponde a un cliente che hai già in anagrafica, cercalo qui e fondili.
-          </p>
-          <input type="text" className="adm-cerca-anagrafica" value={cerca}
-            onChange={(e) => setCerca(e.target.value)}
-            placeholder="Cerca l'anagrafica per nome, città, codice o partita IVA…" />
-          {trovate?.length === 0 && cerca.trim().length >= 3 && (
-            <p className="adm-sub adm-accesso-testo">Nessuna anagrafica libera con questi dati.</p>
-          )}
-          {(trovate ?? []).map((a) => (
-            <div key={a.id} className="adm-invito">
-              <span>
-                <b>{a.ragione_sociale}</b>
-                <span className="adm-sub" style={{ display: "block" }}>
-                  {[a.codice_cliente, a.piva, a.citta].filter(Boolean).join(" · ") || "—"}
-                </span>
-              </span>
-              <button type="button" className="adm-btn mini" style={{ marginLeft: "auto" }}
-                disabled={busy} onClick={() => aggancia(a)}>
-                <Icon name="link" size={13} /> Fondi qui
-              </button>
-            </div>
-          ))}
-        </React.Fragment>
-      )}
-
-      {collegata && !daAgganciare && (
-        <p className="adm-sub adm-accesso-testo">
-          Account collegato all'anagrafica <b>{officina.codice_cliente}</b>.
-          {/* Il pulsante compare solo a chi il database lascerà passare: un
-              tasto che risponde sempre «riservato all'amministratore» è un
-              tasto rotto, non un permesso. */}
-          {isAdmin && (
-            <button type="button" className="adm-btn ghost mini" style={{ marginLeft: "10px" }}
-              disabled={busy} onClick={stacca}>
-              <Icon name="unlink" size={13} /> Stacca l'accesso
-            </button>
-          )}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/* La stessa forma di data che usa il pannello Personale, che dice le stesse
-   identiche frasi su un altro tipo di invito. «10/9/2026» ha il giorno non
-   impaginato e il mese ambiguo per chi legge in fretta una scadenza. */
-const dataInvito = (s) =>
-  (s ? new Date(s).toLocaleDateString("it-IT", { day: "2-digit", month: "short", year: "numeric" }) : "—");
-
-/* Il testo che finisce negli appunti. Sta fuori dal componente perché è
-   contenuto, non comportamento: si legge tutto insieme e si corregge senza
-   entrare nella logica. Deve stare in un messaggio WhatsApp, quindi corto. */
-function testoInvitoCliente(ragioneSociale, codice) {
-  const dove = `${window.location.origin}/#/login`;
-  return [
-    `Buongiorno${ragioneSociale ? " " + ragioneSociale : ""},`,
-    "",
-    "abbiamo attivato il vostro accesso al CRA Store: catalogo, i vostri",
-    "prezzi e le proposte d'ordine. Nessun pagamento online.",
-    "",
-    `Registratevi qui: ${dove}`,
-    `Codice invito: ${codice}`,
-    "",
-    "Il codice vale una volta sola. Dopo la registrazione verifichiamo i",
-    "dati e attiviamo l'accesso.",
-    "",
-    "Centro Ricambi Auto",
-  ].join("\n");
-}

@@ -173,6 +173,11 @@ repository e ci resta.
 | 146 | 2026-09-05 | affidare_un_cliente_a_qualcun_altro | 4.895 |
 | 147 | 2026-09-05 | chi_risponde_a_chi_e_i_numeri_della_squadra | 6.655 |
 | 148 | 2026-09-05 | il_cra_store_anche_al_personale | 3.684 |
+| — | 2026-11-28 | annuncio_in_un_passo (eseguita dal SQL Editor: non compare nell'elenco delle migrazioni di Supabase) | 3.285 |
+| — | 2026-12-02 | richieste_clienti (eseguita dal SQL Editor: non compare nell'elenco delle migrazioni di Supabase) | 27.811 |
+
+Dal 5 settembre l'elenco non è più completo: le migrazioni dei lubrificanti e
+del foglio dei listini stanno solo in Supabase (Database → Migrations).
 
 ## Dove guardare per capire una cosa
 
@@ -205,3 +210,5 @@ repository e ci resta.
 | Assegnare un cliente a una persona | 146 — `affida_cliente()`, `togli_affido()` |
 | L'area manager e i numeri della squadra | 147 — `responsabile_id`, `mia_squadra()` |
 | Il CRA Store aperto a un dipendente | 148 — `dipendenti.cra_abilitata`, prezzi base |
+| Salvare un annuncio con le sue filiali | annuncio_in_un_passo — `salva_annuncio()`; la notifica `annuncio_notifica` parte a fine transazione |
+| Chi assegna i clienti e le richieste dei colleghi | richieste_clienti — assegnare e togliere solo a chi gestisce (`cambia_chi_segue()`, in un colpo solo); gli altri chiedono (`chiedi_cliente()`) e un responsabile risponde (`decidi_richiesta_cliente()`); `officina_agenti_tolti` serve a «Annulla» |

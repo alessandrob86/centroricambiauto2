@@ -1,6 +1,8 @@
 import React from "react";
 import { Icon } from "../components/Icon.jsx";
 import * as api from "../lib/internoApi.js";
+import { useSchermoPiccolo } from "./interno/moduli.js";
+import { Spiega } from "./interno/Spiega.jsx";
 
 const { useState, useEffect, useCallback, useRef } = React;
 
@@ -114,9 +116,21 @@ export function Personale({ setErr }) {
     } catch { setErr("Non riesco a salvare il permesso."); }
   };
 
+  const piccolo = useSchermoPiccolo();
+  const [ruoloVisto, setRuoloVisto] = useState("rappresentante");
+
   /* Chi non è amministratore qui non ci arriva: il cancello è a monte,
      sulla pagina. Ricontrollarlo sarebbe un dubbio senza motivo. */
   if (!dip) return <p className="adm-state">Caricamento…</p>;
+
+  /* Cosa vede un ruolo, e un clic che fa girare la risposta: la stessa regola
+     per la tabella del computer e per l'elenco del telefono. */
+  const permesso = (m, r) => {
+    const scelto = valore(m.codice, r);            // "", "si", "no"
+    const acceso = scelto ? scelto === "si" : m.default_abilitato;
+    const giro = { "": "si", si: "no", no: "" };
+    return { scelto, acceso, gira: () => cambiaPermesso(m.codice, r, giro[scelto]) };
+  };
 
   return (
     <React.Fragment>
@@ -128,10 +142,10 @@ export function Personale({ setErr }) {
 
       {sezione === "persone" && (
         <React.Fragment>
-          <p className="adm-regola">
+          <Spiega classe="adm-regola">
             La scheda può esistere <b>prima dell'account</b>. Quando la persona riceve l'invito e
             accede con questa email, il collegamento avviene da solo: ruolo e filiale sono già qui.
-          </p>
+          </Spiega>
 
           <div className="adm-form" ref={rifModulo}>
             {/* Il pulsante dice cosa c'è aperto: arrivando quassù dall'ultima
@@ -199,7 +213,7 @@ export function Personale({ setErr }) {
                     </div>
                     <span className="adm-sub" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
                       vede catalogo e <b>prezzi base</b> per consultare. Le proposte d'ordine
-                      restano ai clienti: per loro si mandano dal Card Center.
+                      restano ai clienti: per loro si mandano da «Materiale e promozioni».
                     </span>
                   </label>
                 </div>
@@ -214,7 +228,7 @@ export function Personale({ setErr }) {
           </div>
 
           <div className="dip-tab-scroll">
-            <table className="dip-tabella">
+            <table className="dip-tabella a-schede">
               <thead><tr><th>Persona</th><th>Ruolo</th><th>Filiale</th><th>Accesso</th><th /></tr></thead>
               <tbody>
                 {dip.map((d) => (
@@ -237,18 +251,18 @@ export function Personale({ setErr }) {
                         </React.Fragment>
                       )}
                     </td>
-                    <td>
+                    <td data-etichetta="Ruolo">
                       {RUOLI[d.ruolo] ?? d.ruolo}
-                      {d.cra_abilitata && <><br /><span className="adm-pill">CRA Store</span></>}
+                      {d.cra_abilitata && <><br className="dip-solo-largo" /> <span className="adm-pill">CRA Store</span></>}
                     </td>
-                    <td>{d.zone?.nome ?? <span className="adm-sub">nessuna</span>}</td>
-                    <td>
+                    <td data-etichetta="Filiale">{d.zone?.nome ?? <span className="adm-sub">nessuna</span>}</td>
+                    <td data-etichetta="Accesso">
                       {d.user_id
                         ? <span className="adm-pill attiva">collegato</span>
                         : <InvitoPersona persona={d} invito={inviti[d.id]}
                             onCambio={carica} setErr={setErr} />}
                     </td>
-                    <td style={{ textAlign: "right" }}>
+                    <td className="dip-tab-azioni" style={{ textAlign: "right" }}>
                       <button className="adm-btn ghost mini"
                         onClick={() => setForm({
                           ...d,
@@ -280,11 +294,11 @@ export function Personale({ setErr }) {
           <h2 className="adm-sezione-titolo">
             <Icon name="log-in" size={14} color="var(--cra-red)" /> Dove si atterra dopo il login
           </h2>
-          <p className="adm-regola">
+          <Spiega classe="adm-regola">
             Vale per chi non ha scelto diversamente dal proprio profilo: come per i permessi,
             <b> la scelta della persona batte quella del ruolo</b>. Chi non ha nulla impostato
             resta sulla home del sito, come prima.
-          </p>
+          </Spiega>
           <div className="adm-form-grid" style={{ marginBottom: "var(--space-5)" }}>
             {Object.entries(RUOLI).map(([k, v]) => (
               <label key={k} className="adm-fld">
@@ -303,7 +317,7 @@ export function Personale({ setErr }) {
               griglia, non la risposta. Ora ogni casella dice sì o no a colpo
               d'occhio, e un clic la fa girare. Il pallino segna le eccezioni:
               senza, non si distingue una scelta da un valore ereditato. */}
-          <p className="adm-regola">
+          <Spiega classe="adm-regola">
             Un clic sulla casella cambia: <b>di serie → sì → no → di serie</b>. Le caselle con
             il pallino sono <b>eccezioni</b> volute; le altre seguono il valore di serie del
             modulo. Le regole sulla singola persona battono comunque quelle del ruolo.
@@ -311,7 +325,36 @@ export function Personale({ setErr }) {
             L'<b>amministratore vede tutto per costruzione</b>: la sua colonna è bloccata perché
             cambiarla non avrebbe effetto — e un admin che si toglie un modulo non avrebbe più
             modo di rimetterselo.
-          </p>
+          </Spiega>
+          {/* Sette colonne su un telefono non si leggono: lì si sceglie il ruolo,
+              e sotto c'è l'elenco di quello che vede. */}
+          {piccolo ? (
+            <React.Fragment>
+              <label className="adm-fld">
+                <span>Cosa vede</span>
+                <select value={ruoloVisto} onChange={(e) => setRuoloVisto(e.target.value)}>
+                  {Object.entries(RUOLI).filter(([k]) => k !== "admin").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+              <div className="adm-perm-elenco">
+                {moduli.map((m) => {
+                  const { scelto, acceso, gira } = permesso(m, ruoloVisto);
+                  return (
+                    <button key={m.codice} type="button" className={`adm-perm-voce ${acceso ? "si" : "no"}`} onClick={gira}>
+                      <span>
+                        <b>{m.nome}</b>
+                        <span className="adm-sub">{m.tipo === "riquadro" ? "riquadro in home" : "pagina"}{scelto ? " · eccezione" : " · di serie"}</span>
+                      </span>
+                      <span className="adm-perm-esito">
+                        <Icon name={acceso ? "check" : "x"} size={16} color={acceso ? "#2E7D4F" : "var(--cra-red)"} />
+                        {acceso ? "Vede" : "Non vede"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </React.Fragment>
+          ) : (
           <div className="dip-tab-scroll">
             <table className="adm-permessi">
               <thead>
@@ -344,14 +387,12 @@ export function Personale({ setErr }) {
                           </td>
                         );
                       }
-                      const scelto = valore(m.codice, r);            // "", "si", "no"
-                      const acceso = scelto ? scelto === "si" : m.default_abilitato;
-                      const giro = { "": "si", si: "no", no: "" };
+                      const { scelto, acceso, gira } = permesso(m, r);
                       return (
                         <td key={r}>
                           <button type="button"
                             className={`adm-cella ${acceso ? "si" : "no"} ${scelto ? "scelto" : ""}`}
-                            onClick={() => cambiaPermesso(m.codice, r, giro[scelto])}
+                            onClick={gira}
                             title={`${RUOLI[r]} · ${m.nome}: ${acceso ? "vede" : "non vede"}${scelto ? " (eccezione)" : " (di serie)"}`}
                             aria-label={`${RUOLI[r]} ${m.nome}: ${acceso ? "vede" : "non vede"}`}>
                             <Icon name={acceso ? "check" : "x"} size={14}
@@ -366,6 +407,7 @@ export function Personale({ setErr }) {
               </tbody>
             </table>
           </div>
+          )}
         </React.Fragment>
       )}
     </React.Fragment>
@@ -390,8 +432,8 @@ function InvitoPersona({ persona, invito, onCambio, setErr }) {
     return [
       `Ciao${nome ? " " + nome : ""},`,
       "",
-      "ti ho attivato l'accesso all'area interna del sito: bacheca, Card",
-      "Center, i tuoi clienti e le proposte d'ordine.",
+      "ti ho attivato l'accesso all'area interna del sito: annunci, materiale",
+      "e promozioni, i tuoi clienti e le proposte d'ordine.",
       "",
       `Registrati qui: ${dove}`,
       `Codice invito: ${codice}`,

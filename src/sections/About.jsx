@@ -79,12 +79,12 @@ function SedeSlider({ slides, height = 440 }) {
       </div>
 
       {/* dots */}
-      <div style={{ position: "absolute", bottom: "var(--space-4)", right: "var(--space-5)", display: "flex", gap: "7px" }}>
+      <div style={{ position: "absolute", bottom: "var(--space-4)", right: "var(--space-5)", display: "flex" }}>
         {slides.map((_, k) => (
           <button key={k} aria-label={`Vai alla foto ${k + 1}`} onClick={() => to(k)} style={{
-            width: k === i ? "22px" : "8px", height: "8px", borderRadius: "999px", border: "none", padding: 0, cursor: "pointer",
-            background: k === i ? "var(--cra-gold)" : "rgba(255,255,255,0.45)",
-            transition: "width var(--dur-base) var(--ease-standard), background var(--dur-base) var(--ease-standard)",
+            width: k === i ? "22px" : "8px", height: "8px", borderRadius: "999px", border: "none", padding: "16px 12px", boxSizing: "content-box", backgroundClip: "content-box", cursor: "pointer",
+            backgroundColor: k === i ? "var(--cra-gold)" : "rgba(255,255,255,0.45)",
+            transition: "width var(--dur-base) var(--ease-standard), background-color var(--dur-base) var(--ease-standard)",
           }}></button>
         ))}
       </div>
@@ -111,7 +111,7 @@ export function About({ onNavigate }) {
       {/* —— Intestazione —— */}
       <section style={{ background: "var(--surface-dark)", color: "var(--cra-white)", position: "relative", overflow: "hidden" }}>
         <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: `url('${sfondo2}') center / cover no-repeat`, opacity: 0.16, pointerEvents: "none", maskImage: "linear-gradient(90deg, rgba(0,0,0,0.2), #000)", WebkitMaskImage: "linear-gradient(90deg, rgba(0,0,0,0.2), #000)" }}></div>
-        <Container style={{ position: "relative", padding: "var(--space-11) 0 var(--space-10)" }}>
+        <Container style={{ position: "relative", padding: "var(--space-11) var(--space-5) var(--space-10)" }}>
           <div style={{ maxWidth: "720px" }}>
             <Eyebrow onDark>Chi siamo</Eyebrow>
             <h1 className="cra-display" style={{ color: "var(--cra-white)", fontSize: "var(--fs-5xl)", margin: 0 }}>
@@ -195,11 +195,11 @@ export function About({ onNavigate }) {
           <div className="about-values" style={{ display: "grid", gap: "var(--space-5)" }}>
             {valori.map((v, i) => (
               <Reveal key={v.t} delay={i * 80}>
-                <div style={{ display: "flex", gap: "var(--space-4)", background: "var(--cra-white)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", padding: "var(--space-6)", boxShadow: "var(--shadow-sm)", height: "100%" }}>
+                <div style={{ display: "flex", gap: "var(--space-4)", background: "var(--cra-white)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", padding: "clamp(16px, 5vw, var(--space-6))", boxShadow: "var(--shadow-sm)", height: "100%" }}>
                   <span style={{ flexShrink: 0, width: "48px", height: "48px", borderRadius: "var(--radius-sm)", background: "var(--char-900)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                     <Icon name={v.icon} size={22} color="var(--cra-gold)" />
                   </span>
-                  <div>
+                  <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <h3 style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-extrabold)", fontSize: "var(--fs-lg)", textTransform: "uppercase", letterSpacing: "0.02em", margin: 0, color: "var(--text-strong)" }}>{v.t}</h3>
                     <p className="cra-body" style={{ margin: "var(--space-2) 0 0", color: "var(--text-muted)" }}>{v.d}</p>
                   </div>

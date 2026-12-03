@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { chiama } from "./funzioni.js";
 
 /* Strato dati del modulo interno (#/interno).
  *
@@ -118,64 +119,50 @@ export async function segnaLetto(annuncioId, dipendenteId) {
     .upsert({ annuncio_id: annuncioId, dipendente_id: dipendenteId }, { onConflict: "annuncio_id,dipendente_id" });
 }
 
+/* Annuncio e filiali si salvano in un passo solo, con la funzione
+   `salva_annuncio` del database (28/11/2026): o tutto o niente. Prima erano
+   due richieste: se la seconda cadeva, un annuncio riservato a una filiale
+   restava senza filiali, cioè visibile a tutti. E la notifica della
+   campanella, che il database crea da solo, partiva al primo passo, quando
+   le filiali non c'erano ancora: avvisava tutto il personale. Ora parte alla
+   fine del salvataggio, con le filiali già scritte. */
+const campiAnnuncio = (campi) => ({
+  titolo: campi.titolo,
+  corpo: campi.corpo || null,
+  priorita: Number(campi.priorita) || 0,
+  colore: campi.colore || null,
+  icona: campi.icona || null,
+  immagine: campi.immagine || null,
+  animazione: campi.animazione || "pulsa",
+  effetto: campi.effetto || "nessuno",
+  colore_effetto: campi.colore_effetto || null,
+  in_barra: !!campi.in_barra,
+  scade_il: campi.scade_il || null,
+});
+
+/** Nessuna filiale = vale per tutti. */
 export async function creaAnnuncio(campi, zone = []) {
-  const { data, error } = await supabase
-    .from("annunci")
-    .insert({
-      titolo: campi.titolo,
-      corpo: campi.corpo || null,
-      priorita: Number(campi.priorita) || 0,
-      colore: campi.colore || null,
-      icona: campi.icona || null,
-      immagine: campi.immagine || null,
-      animazione: campi.animazione || "pulsa",
-      effetto: campi.effetto || "nessuno",
-      colore_effetto: campi.colore_effetto || null,
-      in_barra: !!campi.in_barra,
-      scade_il: campi.scade_il || null,
-      attivo: true,
-      creato_da: campi.creato_da ?? null,
-    })
-    .select("id").single();
+  const { data, error } = await supabase.rpc("salva_annuncio", {
+    p_id: null,
+    p_campi: { ...campiAnnuncio(campi), attivo: true, creato_da: campi.creato_da ?? null },
+    p_zone: zone ?? [],
+  });
   if (error) throw error;
-  await setAnnuncioZone(data.id, zone);
-  return data.id;
+  return data;
 }
 
+/** `zone` assente = le filiali restano come sono. */
 export async function aggiornaAnnuncio(id, campi, zone) {
-  const { error } = await supabase
-    .from("annunci")
-    .update({
-      titolo: campi.titolo,
-      corpo: campi.corpo || null,
-      priorita: Number(campi.priorita) || 0,
-      colore: campi.colore || null,
-      icona: campi.icona || null,
-      immagine: campi.immagine || null,
-      animazione: campi.animazione || "pulsa",
-      effetto: campi.effetto || "nessuno",
-      colore_effetto: campi.colore_effetto || null,
-      in_barra: !!campi.in_barra,
-      scade_il: campi.scade_il || null,
-      attivo: campi.attivo !== false,
-    })
-    .eq("id", id);
+  const { error } = await supabase.rpc("salva_annuncio", {
+    p_id: id,
+    p_campi: { ...campiAnnuncio(campi), attivo: campi.attivo !== false },
+    p_zone: zone ?? null,
+  });
   if (error) throw error;
-  if (zone) await setAnnuncioZone(id, zone);
 }
 
 export async function eliminaAnnuncio(id) {
   const { error } = await supabase.from("annunci").delete().eq("id", id);
-  if (error) throw error;
-}
-
-/** Nessuna filiale = vale per tutti. */
-export async function setAnnuncioZone(annuncioId, zone) {
-  await supabase.from("annuncio_zone").delete().eq("annuncio_id", annuncioId);
-  if (!zone?.length) return;
-  const { error } = await supabase
-    .from("annuncio_zone")
-    .insert(zone.map((zona_id) => ({ annuncio_id: annuncioId, zona_id })));
   if (error) throw error;
 }
 
@@ -361,33 +348,6 @@ export async function cercaOfficineLibere(q, limite = 8) {
   return data ?? [];
 }
 
-/** Prendo in carico un cliente. Non c'è più niente da contendere: se lo
- *  segue già qualcuno ci si aggiunge, e chi c'era resta.
- *
- *  Torna { preso, condiviso, con: [nomi] }. Quando `condiviso` è vero parte
- *  l'avviso all'amministrazione — e se quella chiamata fallisce non si fa
- *  fallire il gesto: il cliente è preso comunque, e la notifica dentro il
- *  sito l'ha già scritta il database. */
-export async function prendiCliente(officinaId) {
-  const { data, error } = await supabase.rpc("prendi_cliente", { p_officina: officinaId });
-  if (error) throw error;
-  const esito = data ?? {};
-  if (esito.condiviso) {
-    try {
-      await supabase.functions.invoke("avvisa-cliente-condiviso", {
-        body: { officina_id: officinaId },
-      });
-    } catch { /* l'avviso è un di più: la notifica interna è già partita */ }
-  }
-  return esito;
-}
-
-/** Lo lascio: esco io, gli altri restano. */
-export async function lasciaCliente(officinaId) {
-  const { error } = await supabase.rpc("lascia_cliente", { p_officina: officinaId });
-  if (error) throw error;
-}
-
 /** L'unico esito che si mette a mano è il rifiuto: "accettata" la scrive
  *  la spedizione, perché è un fatto, non un'opinione. */
 export async function rifiuta(schedaId, officinaId, note, dipendenteId) {
@@ -499,14 +459,11 @@ export async function getDestinatariStorici(dipendenteId) {
 /** Manda la proposta d'ordine al magazzino. Il controllo che il tipo sia
  *  inoltrabile lo rifà la edge function: qui è solo interfaccia. */
 export async function inviaProposta({ schedaId, officinaId, quantita, note, documento }) {
-  const { data, error } = await supabase.functions.invoke("invia-proposta-scheda", {
-    // `documento` vuoto non è un errore: significa «quello abituale del
-    // cliente», e a risolverlo è il database, non il browser.
-    body: { scheda_id: schedaId, officina_id: officinaId, quantita, note, documento: documento || null },
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
-  return data;
+  // `documento` vuoto non è un errore: significa «quello abituale del
+  // cliente», e a risolverlo è il database, non il browser.
+  return chiama("invia-proposta-scheda",
+    { scheda_id: schedaId, officina_id: officinaId, quantita, note, documento: documento || null },
+    "Proposta non inviata. Controlla la connessione e riprova.");
 }
 
 /** I documenti che possono accompagnare la merce. */
@@ -645,12 +602,7 @@ export async function creaInvitoDipendente(dipendenteId, giorni = 14) {
 
 /** Manda il codice per email, dal mittente aziendale verificato. */
 export async function inviaInvito(codice) {
-  const { data, error } = await supabase.functions.invoke("invia-invito", {
-    body: { codice, sito: window.location.origin },
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
-  return data;
+  return chiama("invia-invito", { codice, sito: window.location.origin }, "L'email non è partita. Riprova.");
 }
 
 export async function annullaInvito(codice) {

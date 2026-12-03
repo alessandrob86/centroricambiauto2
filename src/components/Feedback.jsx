@@ -2,6 +2,7 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Icon } from "./Icon.jsx";
 import { useAuth } from "../lib/auth.jsx";
+import { useAvvisi, cambiaAvvisi, giraAvvisi, suUnPulsanteAvvisi } from "./avvisi.js";
 import { inviaFeedback } from "../lib/internoApi.js";
 
 const { useState, useEffect, useRef } = React;
@@ -31,7 +32,8 @@ const MAX = 4000;
 
 export function Feedback() {
   const { isStaff, dipendente } = useAuth();
-  const [aperto, setAperto] = useState(false);
+  const aperto = useAvvisi().aperto === "suggerimenti";
+  const chiudi = () => cambiaAvvisi({ aperto: null });
   const [testo, setTesto] = useState("");
   const [fase, setFase] = useState("scrivo");   // scrivo | mando | fatto
   const [err, setErr] = useState(null);
@@ -41,8 +43,8 @@ export function Feedback() {
   // Clic fuori e Esc chiudono, come fa la campanella qui accanto.
   useEffect(() => {
     if (!aperto) return undefined;
-    const fuori = (e) => { if (box.current && !box.current.contains(e.target)) setAperto(false); };
-    const esc = (e) => { if (e.key === "Escape") setAperto(false); };
+    const fuori = (e) => { if (box.current && !box.current.contains(e.target) && !suUnPulsanteAvvisi(e)) chiudi(); };
+    const esc = (e) => { if (e.key === "Escape") chiudi(); };
     document.addEventListener("mousedown", fuori);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
@@ -66,7 +68,7 @@ export function Feedback() {
       await inviaFeedback(t, window.location.hash || "/");
       setFase("fatto");
       setTesto("");
-      setTimeout(() => { setAperto(false); setFase("scrivo"); }, 2200);
+      setTimeout(() => { chiudi(); setFase("scrivo"); }, 2200);
     } catch (e) {
       setFase("scrivo");
       setErr(String(e?.message || "Non è partito. Riprova fra poco."));
@@ -80,7 +82,7 @@ export function Feedback() {
   return (
     <div className="dip-feed" ref={box}>
       <button className="dip-feed-btn" data-giro="feedback"
-        onClick={() => setAperto((v) => !v)}
+        data-apre-avvisi="" onClick={() => giraAvvisi("suggerimenti")}
         aria-label="Manda un suggerimento" aria-expanded={aperto} title="Manda un suggerimento">
         <Icon name="message-circle" size={18} color="var(--cra-white)" />
       </button>
@@ -103,7 +105,7 @@ export function Feedback() {
               <React.Fragment>
                 <div className="dip-feed-testa">
                   <b>Dicci la tua</b>
-                  <button className="dip-feed-x" onClick={() => setAperto(false)} aria-label="Chiudi">
+                  <button className="dip-feed-x" onClick={chiudi} aria-label="Chiudi">
                     <Icon name="x" size={14} />
                   </button>
                 </div>

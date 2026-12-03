@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { chiama } from "./funzioni.js";
 
 /* ============ Officine (anagrafica condivisa CRA + L2F, solo admin via RLS) ============ */
 
@@ -48,12 +49,7 @@ export async function annullaInvito(codice) {
  *  l'indirizzo del sito perché il link dentro l'email sia quello giusto:
  *  la funzione lo accetta solo se è uno dei nostri domini. */
 export async function inviaInvito(codice) {
-  const { data, error } = await supabase.functions.invoke("invia-invito", {
-    body: { codice, sito: window.location.origin },
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
-  return data;
+  return chiama("invia-invito", { codice, sito: window.location.origin }, "L'email non è partita. Riprova.");
 }
 
 /** Fonde una registrazione nell'anagrafica vera: l'accesso e i recapiti si
@@ -69,10 +65,9 @@ export async function agganciaOfficina(registrazione, anagrafica) {
 
 /* ============ Chi segue un cliente ============
 
-   `prendi_cliente` prende SE STESSI: è il gesto del rappresentante che si
-   costruisce il portafoglio. Queste tre servono a chi amministra, che deve
-   poter dire «questo cliente lo segue lui» — senza quello un area manager
-   non può ricevere clienti. */
+   Assegnare e togliere è di chi gestisce (amministratore, manager, finanza):
+   lo controlla il database. Si fa da sections/clienti/api.js, e da lì gli altri
+   lo chiedono. */
 
 /** Le persone che seguono questo cliente, dalla più vecchia. */
 export async function agentiDelCliente(officinaId) {
@@ -81,31 +76,11 @@ export async function agentiDelCliente(officinaId) {
   return data ?? [];
 }
 
-/** Lo affida a una persona. Se qualcun altro lo seguiva già, torna
- *  `condiviso` e parte l'avviso all'amministrazione: la condivisione è
- *  ammessa, ma non deve succedere di nascosto. */
-export async function affidaCliente(officinaId, dipendenteId) {
-  const { data, error } = await supabase.rpc("affida_cliente", {
-    p_officina: officinaId, p_dipendente: dipendenteId,
-  });
-  if (error) throw error;
-  const esito = data ?? {};
-  if (esito.condiviso) {
-    try {
-      await supabase.functions.invoke("avvisa-cliente-condiviso", {
-        body: { officina_id: officinaId },
-      });
-    } catch { /* l'avviso è un di più: la notifica interna è già partita */ }
-  }
-  return esito;
-}
-
-/** Toglie una persona precisa. Diverso da «lascia», che riguarda solo sé. */
-export async function togliAffido(officinaId, dipendenteId) {
-  const { error } = await supabase.rpc("togli_affido", {
-    p_officina: officinaId, p_dipendente: dipendenteId,
-  });
-  if (error) throw error;
+/** La mail «questo cliente lo seguono in due». Se non parte non si fa fallire
+ *  il gesto: la notifica dentro il sito l'ha già scritta il database. */
+export async function avvisaCondiviso(officinaId) {
+  try { await supabase.functions.invoke("avvisa-cliente-condiviso", { body: { officina_id: officinaId } }); }
+  catch { /* l'avviso è un di più */ }
 }
 
 /** Chi si può mettere su un cliente: il personale in squadra. */
@@ -136,20 +111,21 @@ export async function getOfficine({ q = "", vista = "con_accesso", stato = "", c
       : query.eq("categoria_cliente", categoria);
   }
 
-  const t = q.trim();
-  if (t) {
-    // La P.IVA si cerca anche scritta come capita: "IT 0197 2380347".
-    const like = `*${t}*`;
-    const soloCifre = t.replace(/[^0-9]/g, "");
-    const conds = [
-      `ragione_sociale.ilike.${like}`,
-      `email.ilike.${like}`,
-      `citta.ilike.${like}`,
-      `codice_cliente.ilike.${like}`,
-      `piva.ilike.${like}`,
-    ];
-    if (soloCifre.length >= 4) conds.push(`piva.ilike.*${soloCifre}*`);
-    query = query.or(conds.join(","));
+  /* Ogni parola deve comparire da qualche parte, in qualunque ordine: «rossi
+     parma» trova l'officina Rossi di Parma. La punteggiatura si scarta: una
+     virgola nel nome cercato spezzava la richiesta e non usciva nessuno. */
+  const parole = q.split(/[\s,;()"*\\]+/).filter(Boolean).slice(0, 6);
+  // Un numero scritto a pezzi («0521 123 456», «IT 0123 4567890») è uno solo.
+  const cifre = q.replace(/^\s*(\+|00)39/, "").replace(/\D/g, "");
+  if (cifre.length >= 5 && /^(it)?[\s\d./+-]+$/i.test(q.trim())) {
+    const a = `*${cifre}*`;
+    /* un telefono su quattro in anagrafica è scritto con barre o spazi: fra una
+       cifra e l'altra si lascia passare tutto quello che cifra non è */
+    query = query.or(`piva.ilike.${a},codice_cliente.ilike.${a},telefono.match."${cifre.split("").join("[^0-9]*")}"`);
+  } else {
+    for (const p of parole) {
+      query = query.or(["ragione_sociale", "email", "citta", "codice_cliente", "piva", "telefono"].map((k) => `${k}.ilike.*${p}*`).join(","));
+    }
   }
 
   const { data, error, count } = await query
@@ -181,45 +157,6 @@ export async function getContaPerCategoria() {
     r.categoria_id || "__senza",
     { conAccesso: Number(r.con_accesso), anagrafiche: Number(r.anagrafiche) },
   ]));
-}
-
-/** Solo le officine con un account: sono poche e servono per intero
- *  (contatori, controlli di integrità). Non include le anagrafiche. */
-export async function getAllOfficine() {
-  const { data, error } = await supabase
-    .from("officine")
-    .select("*")
-    .neq("stato", "anagrafica")
-    .order("created_at", { ascending: false })
-    .limit(1000);
-  if (error) throw error;
-  return data ?? [];
-}
-
-/** Campi modificabili dal back-office CRA. L'anagrafica si gestisce da qui:
- *  il file del gestionale è stato un seme, non una sorgente permanente. */
-export async function updateOfficina(id, patch) {
-  const campi = {
-    stato: patch.stato,
-    codice_cliente: patch.codice_cliente || null,
-    l2f_abilitata: !!patch.l2f_abilitata,
-    cra_abilitata: !!patch.cra_abilitata,
-    is_admin: !!patch.is_admin,
-    categoria_cliente: patch.categoria_cliente || null,
-  };
-  // Il documento abituale si tocca solo se il pannello lo manda: le schermate
-  // che non lo mostrano non devono azzerarlo passando undefined.
-  if (patch.documento_predefinito !== undefined) {
-    campi.documento_predefinito = patch.documento_predefinito || null;
-  }
-  // Anagrafica: si tocca solo se il pannello la manda, così le schermate che
-  // non la mostrano non rischiano di svuotarla passando undefined.
-  for (const k of ["ragione_sociale", "piva", "email", "telefono", "citta", "indirizzo", "provincia", "cap"]) {
-    if (patch[k] !== undefined) campi[k] = String(patch[k]).trim() || null;
-  }
-  if (campi.ragione_sociale === null) delete campi.ragione_sociale;   // è obbligatoria
-  const { error } = await supabase.from("officine").update(campi).eq("id", id);
-  if (error) throw error;
 }
 
 /** Nuova anagrafica creata a mano: nasce senza account, come quelle importate. */
@@ -506,7 +443,7 @@ export const statoLabel = (s) => STATO_LABEL[s] ?? s;
 export async function getCraOrders() {
   const { data, error } = await supabase
     .from("orders")
-    .select("id, numero, stato, totale_listino, note, created_at, officine(ragione_sociale, codice_cliente, citta, email, telefono), order_items(id, codice_l2f, nome, imballo, prezzo_unitario, quantita, products(immagine))")
+    .select("id, numero, stato, totale_listino, note, created_at, officine(id, ragione_sociale, codice_cliente, citta, email, telefono), order_items(id, codice_l2f, nome, imballo, prezzo_unitario, quantita, products(immagine))")
     .eq("sito", "cra")
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -647,9 +584,9 @@ export async function caricaSchedaProdotto(file, nomeProdotto, genere) {
   return data.publicUrl;
 }
 
-/* ============ Sync catalogo dal foglio MASTER ============ */
+/* ============ Sync catalogo dal foglio «Listini L2F e acquisti» (dal 27/11/2026; prima «Listini L2F - MASTER») ============ */
 
-/** Legge il foglio Google MASTER (service account) e aggiorna entrambi i cataloghi. */
+/** Legge le schede del catalogo del foglio «Listini L2F e acquisti» (service account) e aggiorna entrambi i cataloghi. */
 export async function syncCatalogo() {
   const { data, error } = await supabase.functions.invoke("sync-catalogo", { body: {} });
   if (error) {
@@ -849,13 +786,6 @@ export async function togliMediaNonUsati(cartella, nomi) {
     .from(BUCKET_PRODOTTI).remove(nomi.map((n) => `${cartella}/${n}`));
   if (error) throw error;
   return data?.length ?? 0;
-}
-
-/** I documenti che accompagnano la merce, per la scheda officina. */
-export async function getTipiDocumento() {
-  const { data, error } = await supabase.rpc("tipi_documento_attivi");
-  if (error) throw error;
-  return data ?? [];
 }
 
 /* ============ Attività — chi entra, cosa guarda, cosa compra ============ */

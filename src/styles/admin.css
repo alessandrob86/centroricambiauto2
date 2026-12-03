@@ -52,8 +52,6 @@
 .adm-badge.oro { background: var(--cra-gold); color: var(--cra-charcoal); }
 .adm-badge.grigio { background: var(--surface-subtle, #f2f1ed); color: var(--text-muted); border: 1px solid var(--border-subtle, #e2e0da); }
 .adm-badge.rosso { background: var(--red-50, #faf0ef); color: var(--cra-red); border: 1px solid #f0cfce; }
-
-.adm-fields { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-top: 14px; }
 .adm-fld { display: flex; flex-direction: column; gap: 5px; min-width: 130px; }
 .adm-fld.wide { flex: 1 1 240px; max-width: 640px; }   /* senza limite, a 1580px diventa un input da 900px */
 .adm-fld > span {
@@ -125,25 +123,6 @@
 .adm-filtri input[type="search"] { flex: 1 1 260px; min-width: 0; }
 .adm-filtri input:focus, .adm-filtri select:focus { border-color: var(--char-700); }
 
-/* ============================================================
-   OFFICINE — elenco clienti
-   Con la scheda sempre aperta, dieci clienti erano già un muro: qui
-   ogni cliente è una riga sola con lo stato a colpo d'occhio, e i due
-   pannelli (anagrafica, prezzi) si aprono verso il basso a richiesta.
-   ============================================================ */
-
-.adm-cli { background: var(--surface-card); border: 1px solid var(--border-subtle, #e2e0da); margin-bottom: 8px; }
-.adm-cli.aperta { border-color: var(--cra-charcoal); }
-
-.adm-cli-head { display: flex; align-items: center; gap: 14px; padding: 11px 16px; flex-wrap: wrap; }
-.adm-cli-id { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.adm-cli-nome { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: var(--fs-sm); color: var(--text-strong); }
-/* Una riga sola: l'email lunga non deve spingere fuori le pastiglie. */
-.adm-cli-meta { font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.adm-cli-stato { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.adm-cli-azioni { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-
 /* Pastiglia di sola lettura: stato, categoria, siti abilitati. */
 .adm-pill {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
@@ -157,25 +136,6 @@
 .adm-pill.sospesa { background: var(--red-50, #faf0ef); border-color: #f0cfce; color: var(--cra-red); }
 .adm-pill.spenta  { color: var(--char-400, #9aa09e); }
 .adm-pill-punto { width: 9px; height: 9px; flex: 0 0 auto; }
-
-/* Pannello che si apre sotto la riga del cliente. */
-.adm-cli-pannello {
-  border-top: 1px solid var(--border-subtle, #e2e0da);
-  padding: 4px 16px 16px; background: var(--surface-subtle, #f2f1ed);
-}
-.adm-cli-pannello .adm-fields { margin-top: 10px; }
-
-@media (max-width: 820px) {
-  .adm-cli-azioni { margin-left: 0; width: 100%; }
-}
-
-/* Paginazione numerata: con migliaia di clienti "carica altri" non basta,
-   serve poter saltare. I numeri lontani si comprimono in "…". */
-.adm-pagine {
-  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  padding: var(--space-4) 0; justify-content: center;
-}
-.adm-pagine .adm-btn { min-width: 38px; justify-content: center; padding: 8px 10px; }
 
 /* Regola della scheda: una riga che dice cosa si fa qui. */
 .adm-regola {
@@ -300,45 +260,17 @@
   .adm-foglio-stato { margin-left: 0; width: 100%; }
 }
 
-/* ============================================================
-   ACCESSO — il riquadro che dice come un cliente entra.
-
-   Sta in fondo alla scheda dell'officina, staccato dai campi da compilare:
-   non è un dato dell'anagrafica, è un'azione. Il codice si legge al
-   telefono, quindi grande, spaziato e monospaziato — 0 e O non si devono
-   confondere, anche se l'alfabeto esadecimale la O non ce l'ha.
-   ============================================================ */
-.adm-accesso {
-  margin-top: 16px; padding-top: 14px;
-  border-top: 1px dashed var(--border-subtle, #e2e0da);
-  display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
-}
-.adm-accesso-titolo {
-  display: inline-flex; align-items: center; gap: 7px;
-  font-family: var(--font-brand); font-size: var(--fs-2xs);
-  text-transform: uppercase; letter-spacing: var(--ls-caps);
-}
-.adm-accesso-testo {
-  text-transform: none; letter-spacing: 0; font-weight: 400;
-  margin: 0; max-width: 62ch; line-height: 1.55;
-}
-.adm-invito {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  width: 100%; padding: 9px 12px;
-  border: 1px solid var(--border-subtle, #e2e0da);
-  background: var(--surface-page, #fff);
-}
+/* Il codice d'invito si legge al telefono: grande, spaziato e monospaziato,
+   perché 0 e O non si confondano. */
 .adm-invito-codice {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 17px; font-weight: 700; letter-spacing: .14em;
   color: var(--cra-charcoal);
 }
-.adm-cerca-anagrafica {
-  width: 100%; max-width: 460px; padding: 9px 12px;
-  border: var(--border-w) solid var(--border-strong, #cfd3d1);
-  background: var(--surface-page, #fff); font-size: 14px;
-}
-.adm-cerca-anagrafica:focus { outline: none; border-color: var(--char-700); }
+/* Il nome di un cliente dentro una tabella: porta alla sua scheda. */
+.adm-nome-cliente { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.adm-nome-cliente:hover { text-decoration-color: currentColor; }
+.adm-nome-cliente .adm-sub { display: inline-block; text-decoration: none; }
 
 /* ============================================================
    PERSONALE — le persone e la matrice dei permessi.

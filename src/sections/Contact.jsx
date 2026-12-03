@@ -59,7 +59,7 @@ export function Contact() {
       </div>
       <Container style={{ padding: "var(--space-9) var(--space-5)" }}>
         <div className="contact-grid" style={{ display: "grid", gap: "var(--space-8)", alignItems: "start" }}>
-          <Card keyline elevation="md" padding="var(--space-7)">
+          <Card keyline elevation="md" padding="clamp(18px, 5vw, var(--space-7))">
             {sent ? (
               <div style={{ textAlign: "center", padding: "var(--space-7) 0" }}>
                 <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "64px", height: "64px", borderRadius: "999px", background: "var(--red-50)", color: "var(--cra-red)", marginBottom: "var(--space-4)" }}>
@@ -106,7 +106,7 @@ export function Contact() {
           </Card>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
-            <Card padding="var(--space-5)">
+            <Card padding="clamp(16px, 4.5vw, var(--space-5))">
               <h3 className="cra-h3" style={{ margin: "0 0 var(--space-4)" }}>Contatti diretti</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
                 <CRow icon="message-circle" label="WhatsApp Business · priorità Milano" value="+39 02 846 3035" href="https://wa.me/39028463035" />
@@ -129,16 +129,16 @@ export function Contact() {
 function CRow({ icon, label, value, href }) {
   const ext = href && /^https?:/.test(href);
   const valueEl = href
-    ? <a href={href} target={ext ? "_blank" : undefined} rel={ext ? "noopener noreferrer" : undefined} style={{ color: "var(--text-strong)", fontWeight: "var(--fw-semibold)", fontSize: "var(--fs-md)", whiteSpace: "nowrap", textDecoration: "none" }}
+    ? <a className="tocca" href={href} target={ext ? "_blank" : undefined} rel={ext ? "noopener noreferrer" : undefined} style={{ color: "var(--text-strong)", fontWeight: "var(--fw-semibold)", fontSize: "clamp(0.9rem, 4.1vw, var(--fs-md))", overflowWrap: "anywhere", textDecoration: "none" }}
         onMouseEnter={(e) => { e.currentTarget.style.color = "var(--cra-red)"; }}
         onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-strong)"; }}>{value}</a>
-    : <div style={{ color: "var(--text-strong)", fontWeight: "var(--fw-semibold)", fontSize: "var(--fs-md)", whiteSpace: "nowrap" }}>{value}</div>;
+    : <div style={{ color: "var(--text-strong)", fontWeight: "var(--fw-semibold)", fontSize: "clamp(0.9rem, 4.1vw, var(--fs-md))", overflowWrap: "anywhere" }}>{value}</div>;
   return (
     <div style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
       <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "40px", height: "40px", borderRadius: "var(--radius-sm)", background: "var(--char-900)", color: "var(--cra-gold)", flex: "none" }}>
         <Icon name={icon} size={18} color="var(--cra-gold)" />
       </span>
-      <div>
+      <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: "var(--fs-2xs)", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--text-muted)", fontWeight: "var(--fw-bold)" }}>{label}</div>
         {valueEl}
       </div>

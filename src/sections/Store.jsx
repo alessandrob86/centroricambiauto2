@@ -227,7 +227,7 @@ export function StoreHead({ subtitle, noCart = false, wide = false }) {
         </motion.div>
         {!noCart && (
         <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
-          <div role="group" aria-label="Visualizzazione prezzi" style={{ display: "inline-flex", border: "2px solid rgba(255,255,255,0.3)" }}>
+          <div role="group" className="store-iva" aria-label="Visualizzazione prezzi" style={{ display: "inline-flex", border: "2px solid rgba(255,255,255,0.3)" }}>
             {[["Senza IVA", false], ["Con IVA", true]].map(([lab, val]) => (
               <button key={lab} onClick={() => setIvaIncl(val)} aria-pressed={ivaIncl === val}
                 style={{
@@ -600,12 +600,12 @@ export function CartDrawer({ onNavigate }) {
                 <div style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-xs)", lineHeight: 1.3 }}>{it.nome}</div>
                 <div style={{ fontSize: "var(--fs-2xs)", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>{it.codice} · {formatEuro(prezzoVisibile(it.prezzo, ivaIncl))}</div>
               </div>
-              <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid var(--border-strong)" }}>
+              <div className="store-qta" style={{ display: "inline-flex", alignItems: "center", border: "1px solid var(--border-strong)" }}>
                 <button onClick={() => setQty(it.key, it.quantita - 1)} aria-label="Diminuisci quantità" style={{ background: "none", border: "none", cursor: "pointer", padding: "7px 9px", display: "inline-flex" }}><Icon name="minus" size={13} /></button>
                 <span style={{ minWidth: "26px", textAlign: "center", fontVariantNumeric: "tabular-nums", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-sm)" }}>{it.quantita}</span>
                 <button onClick={() => setQty(it.key, it.quantita + 1)} aria-label="Aumenta quantità" style={{ background: "none", border: "none", cursor: "pointer", padding: "7px 9px", display: "inline-flex" }}><Icon name="plus" size={13} /></button>
               </div>
-              <button onClick={() => remove(it.key)} aria-label={`Rimuovi ${it.nome}`} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cra-red)", display: "inline-flex" }}>
+              <button className="store-togli" onClick={() => remove(it.key)} aria-label={`Rimuovi ${it.nome}`} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--cra-red)", display: "inline-flex" }}>
                 <Icon name="trash-2" size={16} />
               </button>
             </motion.div>
@@ -804,7 +804,7 @@ function StoreInner({ onNavigate }) {
       <StoreHead wide subtitle="Accessori & attrezzatura per officine — proposta d'ordine senza pagamento online" />
       <RfqStrip />
 
-      <div className="store-wrap" style={{ padding: "var(--space-5) 0 var(--space-9)" }}>
+      <div className="store-wrap" style={{ paddingTop: "var(--space-5)", paddingBottom: "var(--space-9)" }}>
         {err && (
           <p role="alert" style={{ color: "var(--cra-red)", fontWeight: "var(--fw-semibold)" }}>
             <Icon name="alert-circle" size={15} /> Impossibile caricare il catalogo. Ricarica la pagina.

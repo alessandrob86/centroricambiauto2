@@ -3,6 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Icon } from "./Icon.jsx";
 import { useAuth } from "../lib/auth.jsx";
 import { testoSu } from "../lib/contrasto.js";
+import { useAvvisi, cambiaAvvisi, giraAvvisi, suUnPulsanteAvvisi } from "./avvisi.js";
 import { getNotifiche, segnaNotificaLetta, segnaTutteLette, ascolta } from "../lib/internoApi.js";
 
 const { useState, useEffect, useRef, useCallback } = React;
@@ -36,7 +37,9 @@ export function Campanella({ onNavigate }) {
   const { isStaff, dipendente } = useAuth();
   const menoMoto = useReducedMotion();
   const [righe, setRighe] = useState([]);
-  const [aperta, setAperta] = useState(false);
+  /* Aperta o chiusa lo sa avvisi.js: sul telefono la apre la barra in basso. */
+  const aperta = useAvvisi().aperto === "notifiche";
+  const chiudi = () => cambiaAvvisi({ aperto: null });
   const [permesso, setPermesso] = useState(
     typeof Notification !== "undefined" ? Notification.permission : "unsupported",
   );
@@ -73,16 +76,17 @@ export function Campanella({ onNavigate }) {
   // Clic fuori e Esc chiudono il pannello.
   useEffect(() => {
     if (!aperta) return undefined;
-    const fuori = (e) => { if (box.current && !box.current.contains(e.target)) setAperta(false); };
-    const esc = (e) => { if (e.key === "Escape") setAperta(false); };
+    const fuori = (e) => { if (box.current && !box.current.contains(e.target) && !suUnPulsanteAvvisi(e)) chiudi(); };
+    const esc = (e) => { if (e.key === "Escape") chiudi(); };
     document.addEventListener("mousedown", fuori);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
   }, [aperta]);
 
-  if (!isStaff) return null;
-
   const daLeggere = righe.filter((n) => !n.letto).length;
+  useEffect(() => { cambiaAvvisi({ daLeggere }); }, [daLeggere]);
+
+  if (!isStaff) return null;
 
   const chiediPermesso = async () => {
     if (typeof Notification === "undefined") return;
@@ -96,8 +100,10 @@ export function Campanella({ onNavigate }) {
   const apri = async (n) => {
     await segnaNotificaLetta(n.id, dipendente?.id).catch(() => {});
     setRighe((prev) => prev.map((x) => (x.id === n.id ? { ...x, letto: true } : x)));
-    setAperta(false);
-    if (n.rotta) onNavigate?.(n.rotta);
+    chiudi();
+    // «nuovo cliente in carico» porta alla scheda di quel cliente, non all'elenco
+    if (n.rotta === "interno/clienti" && n.origine_tipo === "cliente" && n.origine_id) onNavigate?.(`${n.rotta}/${n.origine_id}`);
+    else if (n.rotta) onNavigate?.(n.rotta);
   };
 
   const tutteLette = async () => {
@@ -110,7 +116,7 @@ export function Campanella({ onNavigate }) {
       {/* `data-giro`: il giro di presentazione si aggancia qui. Non alla
           classe, che cambia col foglio di stile. */}
       <button className="dip-camp-btn" data-giro="campanella"
-        onClick={() => setAperta((v) => !v)}
+        data-apre-avvisi="" onClick={() => giraAvvisi("notifiche")}
         aria-label={daLeggere ? `Notifiche: ${daLeggere} da leggere` : "Notifiche"}
         aria-expanded={aperta}>
         {/* La campanella si scuote solo quando c'è qualcosa di nuovo. */}
@@ -149,7 +155,7 @@ export function Campanella({ onNavigate }) {
             {permesso === "default" && (
               <button className="dip-camp-permesso" onClick={chiediPermesso}>
                 <Icon name="bell" size={14} color="var(--cra-charcoal)" />
-                Attiva gli avvisi sul desktop
+                Attiva gli avvisi su questo {window.matchMedia("(max-width: 760px)").matches ? "telefono" : "computer"}
               </button>
             )}
             {permesso === "denied" && (

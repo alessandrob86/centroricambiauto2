@@ -1,5 +1,5 @@
 import React from "react";
-import { motion, AnimatePresence, MotionConfig, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { Icon } from "../components/Icon.jsx";
 import { Giro } from "../components/Giro.jsx";
 import { useAuth } from "../lib/auth.jsx";
@@ -10,10 +10,22 @@ import {
 } from "../lib/stileAvviso.js";
 import * as api from "../lib/internoApi.js";
 import * as push from "../lib/push.js";
+import WidgetLampade from "./ricambi/WidgetLampade.jsx";
+import WidgetCrociere from "./ricambi/WidgetCrociere.jsx";
+import WidgetOlio from "./lubrificanti/WidgetOlio.jsx";
+import { TestataInterna, BarraGiu } from "./interno/Navigazione.jsx";
+import { sezioniVisibili, rotta } from "./interno/sezioni.js";
+import { Spiega } from "./interno/Spiega.jsx";
+import { ricordaSchede } from "./interno/moduli.js";
+import { FinestraInvio } from "./interno/FinestraInvio.jsx";
+import WidgetClienti from "./clienti/WidgetClienti.jsx";
 
 /* La scheda Lubrificanti è grande e serve a chi lavora sui lubrificanti: si scarica solo
-   quando la si apre. */
+   quando la si apre. Lo stesso vale per Ricambi; il suo riquadro del Desk invece è
+   piccolo e sta qui, perché deve comparire subito. */
 const Lubrificanti = React.lazy(() => import("./lubrificanti/index.jsx"));
+const Ricambi = React.lazy(() => import("./ricambi/index.jsx"));
+const Clienti = React.lazy(() => import("./clienti/index.jsx"));
 
 const { useState, useEffect, useCallback, useMemo, useRef } = React;
 
@@ -183,7 +195,7 @@ const PASSI_GIRO = [
     codice: "desk",
     scheda: "home",
     bersaglio: ["desk-personalizza", "desk"],
-    titolo: "Il Desk",
+    titolo: "La mia pagina",
     testo: (c) => (c.mobile
       ? "È la tua pagina: il riepilogo di quello che ti riguarda, in ordine. "
         + "Da computer i riquadri si spostano e si ridimensionano con «Personalizza»."
@@ -194,9 +206,9 @@ const PASSI_GIRO = [
     codice: "bacheca",
     scheda: "bacheca",
     bersaglio: "bacheca",
-    titolo: "La Bacheca",
+    titolo: "Annunci",
     testo: (c) => "Gli avvisi dell'azienda. Alcuni valgono per tutti, altri solo per "
-      + "la tua filiale: qui trovi i tuoi. Il numero accanto a «Bacheca» dice quanti "
+      + "la tua filiale: qui trovi i tuoi. Il numero accanto a «Annunci» dice quanti "
       + "ne hai ancora da leggere."
       + (c.gestisce
         ? " Gli avvisi li scrivi anche tu, e scegli quali filiali li devono vedere."
@@ -206,7 +218,7 @@ const PASSI_GIRO = [
     codice: "schede",
     scheda: "schede",
     bersaglio: "schede",
-    titolo: "Il Card Center",
+    titolo: "Materiale e promozioni",
     /* Qui il mestiere cambia tutto. Per un rappresentante è lo strumento con
        cui vende; per il magazzino e il centralino è materiale da consultare.
        Dire a tutti «mandala al cliente» significa dirlo a chi clienti non ne
@@ -231,19 +243,20 @@ const PASSI_GIRO = [
     codice: "clienti",
     scheda: "clienti",
     bersaglio: "clienti",
-    titolo: (c) => (c.gestisce ? "I clienti" : "I miei clienti"),
+    titolo: "Clienti",
     testo: (c) => (c.gestisce
-      ? "Le officine della rete, con recapiti e codice cliente. Vedi anche a chi "
-        + "sono affidate, e puoi spostarle da un rappresentante all'altro."
-      : "Le officine affidate a te, con recapiti e codice cliente. Da qui prendi "
-        + "in carico chi non ha ancora un referente."),
+      ? "Tutti i clienti in un posto solo. Scrivi un pezzo di nome, la città o il telefono: "
+        + "nella scheda trovi contatti, promozioni e chi segue il cliente. Da qui assegni i clienti ai colleghi e rispondi alle richieste."
+      : "Qui trovi i clienti che segui. Aprine uno: lo chiami, gli proponi le promozioni e "
+        + "vedi cosa ha già risposto. Scrivendo un nome trovi anche gli altri: premi «Chiedi di seguirlo» e un responsabile ti risponde."),
   },
   {
     codice: "campanella",
     bersaglio: "campanella",
     titolo: "La campanella",
-    testo: (c) => "Sta qui, sempre, anche fuori dall'area interna. Si segna quando "
-      + "esce un avviso o una scheda nuova mentre stai lavorando su altro. "
+    testo: (c) => (c.mobile ? "Sta qui in basso, sempre a portata di pollice. "
+      : "Sta qui, sempre, anche fuori dall'area interna. ")
+      + "Ti segnala quando arriva un avviso o una scheda nuova mentre fai altro. "
       + `${c.mobile ? "Toccala" : "Cliccala"} e vai dritto alla novità.`,
   },
   {
@@ -274,8 +287,8 @@ const PASSI_GIRO = [
        elenco di suggerimenti non lo segue nessuno. */
     testo: (c) => "Da qui ti sposti fra le pagine: il resto si impara usandolo. "
       + (c.vende
-        ? "Comincia dal Card Center, guarda che promozioni sono in corso. "
-        : "Comincia dalla Bacheca, così sai a che punto siamo. ")
+        ? "Comincia da «Materiale e promozioni»: guarda le offerte in corso. "
+        : "Comincia dagli annunci, così sai a che punto siamo. ")
       + "Se ti serve rivedere questa presentazione, il tasto è nel tuo profilo.",
   },
 ];
@@ -352,9 +365,10 @@ export function Interno({ onNavigate, tab }) {
   return <StaffGate onNavigate={onNavigate}><InternoInner onNavigate={onNavigate} tab={tab} /></StaffGate>;
 }
 
-function InternoInner({ onNavigate, tab: tabUrl }) {
-  const { dipendente, ruolo, isAdmin, avvio } = useAuth();
-  const menoMoto = useReducedMotion();
+function InternoInner({ onNavigate, tab: indirizzo }) {
+  /* «clienti/<id>»: la scheda, e dentro la scheda il cliente aperto. */
+  const [tabUrl, dettaglioUrl = null] = String(indirizzo ?? "").split("/");
+  const { user, dipendente, ruolo, isAdmin, avvio } = useAuth();
   const [moduli, setModuli] = useState(null);
   const [tab, setTab] = useState(null);
   const [err, setErr] = useState(null);
@@ -367,15 +381,34 @@ function InternoInner({ onNavigate, tab: tabUrl }) {
      anche chi non vende. Se fallisce, non se ne accorge nessuno. */
   useEffect(() => { api.segnaPresenza(); }, []);
 
+  /* Tre richieste, ma una sola indispensabile: senza le schede non c'è
+     niente da disegnare, senza le filiali o il conteggio degli annunci sì.
+     Con `Promise.all` bastava che cadesse una delle due minori per lasciare
+     «Caricamento…» per sempre: l'errore finiva in un riquadro che si
+     disegna solo dopo, quando le schede ci sono. */
+  const [erroreAvvio, setErroreAvvio] = useState(false);
+  const [tentativo, setTentativo] = useState(0);
   useEffect(() => {
-    Promise.all([api.getModuli(), api.getZone(), api.getAnnunci()])
+    let vivo = true;
+    setErroreAvvio(false);
+    Promise.allSettled([api.getModuli(), api.getZone(), api.getAnnunci()])
       .then(([m, z, a]) => {
-        setModuli(m);
-        setZone(z);
-        setDaLeggere(a.filter((x) => !x.letto).length);
-      })
-      .catch(() => setErr("Non riesco a caricare il modulo. Ricarica la pagina."));
-  }, []);
+        if (!vivo) return;
+        if (z.status === "fulfilled") setZone(z.value ?? []);
+        else {
+          console.warn("interno: filiali non caricate", z.reason);
+          setErr("Impossibile caricare l'elenco delle filiali. Ricarica la pagina prima di scrivere un annuncio.");
+        }
+        if (a.status === "fulfilled") setDaLeggere((a.value ?? []).filter((x) => !x.letto).length);
+        else console.warn("interno: annunci non caricati", a.reason);
+        if (m.status === "fulfilled") { setModuli(m.value); ricordaSchede(user?.id, m.value.schede); }
+        else {
+          console.warn("interno: schede non caricate", m.reason);
+          setErroreAvvio(true);
+        }
+      });
+    return () => { vivo = false; };
+  }, [tentativo, user?.id]);
 
   /* Su quale scheda si apre l'area interna, in ordine di precedenza:
      1. l'indirizzo — #/interno/schede — che è come arrivano le notifiche e
@@ -419,16 +452,31 @@ function InternoInner({ onNavigate, tab: tabUrl }) {
   }, [moduli, tab, dipendente, passiGiro]);
 
   if (!moduli) {
-    return <div className="dip-page"><div className="dip-wrap"><p className="dip-vuoto">Caricamento…</p></div></div>;
+    return (
+      <div className="dip-page"><div className="dip-wrap">
+        {erroreAvvio ? (
+          <div className="dip-vuoto">
+            <p>Impossibile caricare l'area interna. Controlla la connessione e riprova.</p>
+            <button type="button" className="adm-btn" style={{ marginTop: "12px" }}
+              onClick={() => setTentativo((t) => t + 1)}>
+              Riprova
+            </button>
+          </div>
+        ) : <p className="dip-vuoto">Caricamento…</p>}
+      </div></div>
+    );
   }
 
   /* Da un riquadro della home si salta alla scheda giusta, e se serve
      direttamente sulla riga: cliccare un annuncio e ritrovarsi in cima a un
      elenco di venti sarebbe mezzo servizio. */
   const vaiA = (destinazione, id = null) => {
-    setFuoco(id);
+    /* I clienti il loro «dove sono» ce l'hanno nell'indirizzo: così il tasto
+       Indietro chiude la scheda invece di uscire dalla pagina. */
+    const nelSuoIndirizzo = destinazione === "clienti" && id;
+    setFuoco(nelSuoIndirizzo ? null : id);
     setTab(destinazione);
-    onNavigate("interno/" + destinazione);
+    onNavigate(`interno/${destinazione}${nelSuoIndirizzo ? `/${id}` : ""}`);
   };
 
   /* Cambiare scheda dal menu azzera il fuoco. Senza, toccando una promozione
@@ -442,6 +490,14 @@ function InternoInner({ onNavigate, tab: tabUrl }) {
        al Card Center invece che all'ingresso. */
     onNavigate("interno/" + destinazione);
   };
+
+  /* La barra: sei sezioni divise per mestiere (interno/sezioni.js). Una voce
+     apre una scheda di qui, oppure un pannello del back-office, che ha la
+     stessa barra: per chi lavora è un'area sola. */
+  const sezioni = sezioniVisibili(moduli.schede, { isAdmin, puoGestire });
+  const qui = { pagina: "interno", codice: tab };
+  const vaiVoce = (v) => (v.pagina === "interno" ? vaiScheda(v.codice) : onNavigate(rotta(v)));
+  const haProfilo = moduli.schede.some((m) => m.codice === "profilo");
 
   /* Arrivato in fondo o saltato: è lo stesso gesto, e la rpc non si aspetta.
      Se non passa, il giro si chiude comunque — un tutorial non deve mai
@@ -462,59 +518,45 @@ function InternoInner({ onNavigate, tab: tabUrl }) {
     <MotionConfig reducedMotion="user">
       <div className="dip-page">
         <div className="dip-wrap">
-          <header className="dip-head">
-            <div>
-              <span className="dip-eyebrow"><Icon name="users" size={14} /> Area interna</span>
-              <h1 className="dip-title">Centro Ricambi Auto</h1>
-            </div>
-            <button type="button" className="dip-chi" onClick={() => vaiScheda("profilo")}
-              title="Vai al tuo profilo">
-              <span>
-                <b>{`${dipendente?.nome ?? ""} ${dipendente?.cognome ?? ""}`.trim() || "—"}</b>
-                {RUOLI[ruolo] ?? ruolo}{dipendente?.zone?.nome ? ` · ${dipendente.zone.nome}` : " · nessuna filiale"}
-              </span>
-              <Faccia persona={dipendente} taglia={40} />
-            </button>
-          </header>
+          <TestataInterna sezioni={sezioni} qui={qui} vai={vaiVoce} bollo={daLeggere} mobile={mobile}
+            titolo={tab === "profilo" ? "Il mio profilo" : undefined}
+            persona={`${dipendente?.nome ?? ""} ${dipendente?.cognome ?? ""}`.trim() || "—"}
+            sotto={`${RUOLI[ruolo] ?? ruolo}${dipendente?.zone?.nome ? ` · ${dipendente.zone.nome}` : " · nessuna filiale"}`}
+            faccia={haProfilo ? <Faccia persona={dipendente} taglia={40} /> : null} vaiProfilo={() => vaiScheda("profilo")} />
 
           {err && <div className="adm-err"><Icon name="alert-circle" size={15} /> {err}</div>}
 
-          {!mobile && (
-            <nav className="dip-tabs" data-giro="nav">
-              {moduli.schede.map((m) => (
-                <button key={m.codice} className={`dip-tab ${tab === m.codice ? "on" : ""}`}
-                  onClick={() => vaiScheda(m.codice)} aria-current={tab === m.codice ? "page" : undefined}>
-                  <Icon name={m.icona || "chevron-right"} size={15} />
-                  {m.nome}
-                  {m.codice === "bacheca" && daLeggere > 0 && <span className="dip-tab-badge">{daLeggere}</span>}
-                </button>
-              ))}
-            </nav>
-          )}
-
-          <AnimatePresence mode="wait">
-            <motion.div key={tab}
-              initial={{ opacity: 0, y: menoMoto ? 0 : 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: menoMoto ? 0 : -8 }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
+          {/* La pagina nuova compare SUBITO, e il movimento è solo un di più del
+              foglio di stile. Prima aspettava la fine dell'animazione di quella
+              vecchia (`AnimatePresence mode="wait"`): su un computer lento, o in
+              una scheda aperta in secondo piano, restava bianca per secondi. */}
+          <div key={tab} className="nav-int-corpo">
               {tab === "home" && <Home {...comuni} riquadri={moduli.riquadri} />}
               {tab === "bacheca" && <Bacheca {...comuni} onConteggio={setDaLeggere} fuoco={fuoco} />}
               {tab === "schede" && <CardCenter {...comuni} fuoco={fuoco} />}
-              {tab === "clienti" && <MieiClienti {...comuni} />}
+              {tab === "clienti" && (
+                <React.Suspense fallback={<p className="dip-vuoto">Caricamento…</p>}>
+                  <Clienti {...comuni} aperto={tabUrl === "clienti" ? dettaglioUrl : null} />
+                </React.Suspense>
+              )}
               {tab === "statistiche" && <Statistiche {...comuni} />}
               {tab === "profilo" && <Profilo {...comuni} />}
               {tab === "lub" && (
                 <React.Suspense fallback={<p className="dip-vuoto">Caricamento…</p>}>
-                  <Lubrificanti {...comuni} />
+                  <Lubrificanti {...comuni} fuoco={fuoco} />
                 </React.Suspense>
               )}
-            </motion.div>
-          </AnimatePresence>
+              {tab === "ricambi" && (
+                <React.Suspense fallback={<p className="dip-vuoto">Caricamento…</p>}>
+                  <Ricambi {...comuni} fuoco={fuoco} />
+                </React.Suspense>
+              )}
+          </div>
         </div>
 
         {mobile && (
-          <BarraInBasso schede={moduli.schede} attiva={tab} vai={vaiScheda} daLeggere={daLeggere} />
+          <BarraGiu sezioni={sezioni} qui={qui} vai={vaiVoce} bollo={daLeggere}
+            vaiProfilo={haProfilo ? () => vaiScheda("profilo") : null} />
         )}
 
         {giro && passiGiro.length > 0 && (
@@ -526,77 +568,12 @@ function InternoInner({ onNavigate, tab: tabUrl }) {
 }
 
 /* ============================================================
-   BARRA IN BASSO — la navigazione del telefono.
-
-   In basso e non in alto perché è dove arriva il pollice. Al massimo cinque
-   voci: oltre, i bersagli diventano troppo stretti per un dito, quindi le
-   rimanenti finiscono dietro «Altro».
-   ============================================================ */
-/* Nella barra c'è spazio per una parola, non per un titolo: a cinque voci
-   su 390 pixel ognuna ha settanta pixel scarsi. Il nome per esteso resta
-   ovunque altro — qui serve riconoscere, non leggere. */
-const NOME_CORTO = {
-  home: "Desk", bacheca: "Bacheca", schede: "Card",
-  clienti: "Clienti", statistiche: "Dati", profilo: "Profilo",
-};
-
-function BarraInBasso({ schede, attiva, vai, daLeggere }) {
-  const [altro, setAltro] = useState(false);
-  const dirette = schede.length <= 5 ? schede : schede.slice(0, 4);
-  const nascoste = schede.length <= 5 ? [] : schede.slice(4);
-  const inAltro = nascoste.some((m) => m.codice === attiva);
-
-  const voce = (m, esteso = false) => (
-    <button key={m.codice} type="button"
-      className={`dip-giu-voce ${attiva === m.codice ? "on" : ""}`}
-      onClick={() => { vai(m.codice); setAltro(false); }}
-      aria-current={attiva === m.codice ? "page" : undefined}>
-      <span className="dip-giu-icona">
-        <Icon name={m.icona || "chevron-right"} size={20} />
-        {m.codice === "bacheca" && daLeggere > 0 && <span className="dip-giu-bollo">{daLeggere}</span>}
-      </span>
-      <span className="dip-giu-nome">{esteso ? m.nome : (NOME_CORTO[m.codice] ?? m.nome)}</span>
-    </button>
-  );
-
-  return (
-    <React.Fragment>
-      <AnimatePresence>
-        {altro && (
-          <React.Fragment>
-            <motion.div className="dip-velo" onClick={() => setAltro(false)}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-            <motion.div className="dip-foglio"
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
-              <span className="dip-foglio-presa" />
-              {nascoste.map((m) => voce(m, true))}
-            </motion.div>
-          </React.Fragment>
-        )}
-      </AnimatePresence>
-
-      <nav className="dip-giu" aria-label="Sezioni" data-giro="nav">
-        {dirette.map(voce)}
-        {nascoste.length > 0 && (
-          <button type="button" className={`dip-giu-voce ${inAltro ? "on" : ""}`}
-            onClick={() => setAltro((v) => !v)} aria-expanded={altro}>
-            <span className="dip-giu-icona"><Icon name="menu" size={20} /></span>
-            <span className="dip-giu-nome">Altro</span>
-          </button>
-        )}
-      </nav>
-    </React.Fragment>
-  );
-}
-
-/* ============================================================
    HOME — i riquadri li dispone ognuno per sé.
    Le misure sono preset e non pixel liberi: "come sul telefono",
    non come un editor di layout. Su mobile l'ordine resta, le misure
    decadono a una colonna.
    ============================================================ */
-function Home({ dipendente, riquadri: iniziali, setErr, zone, vaiA }) {
+function Home({ dipendente, riquadri: iniziali, setErr, zone, vaiA, schedeVisibili = [] }) {
   const mobile = useMobile();
   const [lista, setLista] = useState(iniziali);
   const [modifica, setModifica] = useState(false);
@@ -669,12 +646,12 @@ function Home({ dipendente, riquadri: iniziali, setErr, zone, vaiA }) {
   /* Le frecce lavorano sull'elenco VISIBILE: i nascosti non hanno una
      posizione da scambiare, e mescolarli falserebbe gli indici. */
   const sposta = (i, verso) => {
-    const vis = lista.filter((r) => r.visibile !== false);
+    const vis = lista.filter(siVede);
     const j = i + verso;
     if (j < 0 || j >= vis.length) return;
     const n = [...vis];
     [n[i], n[j]] = [n[j], n[i]];
-    salva([...n, ...lista.filter((r) => r.visibile === false)]);
+    salva([...n, ...lista.filter((r) => !siVede(r))]);
   };
 
   /* Togliere e rimettere. Il riquadro non si cancella: si nasconde, così
@@ -682,7 +659,10 @@ function Home({ dipendente, riquadri: iniziali, setErr, zone, vaiA }) {
   const mostra = (codice, si) =>
     salva(lista.map((r) => (r.codice === codice ? { ...r, visibile: si } : r)));
 
-  const visibili = lista.filter((r) => r.visibile !== false);
+  /* Il riquadro dei clienti è una porta sulla pagina Clienti: chi non ha la
+     pagina non vede la porta, altrimenti finirebbe su una schermata vuota. */
+  const siVede = (r) => r.visibile !== false && (r.codice !== "r_clienti" || schedeVisibili.some((s) => s.codice === "clienti"));
+  const visibili = lista.filter(siVede);
   const nascosti = lista.filter((r) => r.visibile === false);
 
   /* Ordine da disegnare: durante il trascinamento è quello ANTEPRIMA, così
@@ -700,7 +680,7 @@ function Home({ dipendente, riquadri: iniziali, setErr, zone, vaiA }) {
 
   const rilascia = () => {
     if (preso && mira != null) {
-      const nascosteDopo = lista.filter((r) => r.visibile === false);
+      const nascosteDopo = lista.filter((r) => !siVede(r));
       salva([...ordineMostrato, ...nascosteDopo]);
     }
     setPreso(null); setMira(null);
@@ -711,7 +691,7 @@ function Home({ dipendente, riquadri: iniziali, setErr, zone, vaiA }) {
   /* Sul telefono la bacheca non si compone: si legge. Stesso caricamento
      dati, disegno completamente diverso — trascinare riquadri con un dito
      su 390 pixel non serve a nessuno. */
-  if (mobile) return <HomeTelefono dati={dati} zone={zone} vaiA={vaiA} />;
+  if (mobile) return <HomeTelefono dati={dati} zone={zone} vaiA={vaiA} riquadri={lista} schede={schedeVisibili} />;
 
   return (
     <React.Fragment>
@@ -953,17 +933,26 @@ function densita(taglia, config) {
    Il contenuto lo disegna `ContenutoRiquadro`, lo stesso della versione
    grande: le regole di filtro restano scritte in un posto solo. */
 const HOME_TELEFONO = [
+  { codice: "r_clienti",    nome: "Clienti",       icona: "building-2",    taglia: "1x1", scheda: "clienti" },
   { codice: "r_annunci",    nome: "Annunci",       icona: "megaphone",     taglia: "2x2" },
   { codice: "r_promozioni", nome: "Promozioni",    icona: "tag",           taglia: "2x2" },
-  { codice: "r_schede",     nome: "Card Center",   icona: "file-text",     taglia: "2x1" },
-  { codice: "r_clienti",    nome: "I miei clienti", icona: "building-2",   taglia: "1x1" },
+  { codice: "r_schede",     nome: "Materiale e promozioni", icona: "file-text", taglia: "2x1" },
   { codice: "r_filiale",    nome: "La mia filiale", icona: "users",        taglia: "1x1" },
 ];
 
-function HomeTelefono({ dati, zone, vaiA }) {
+/* Gli strumenti del banco vengono prima di tutto: sul telefono si apre questa
+   pagina col cliente davanti. A differenza degli altri blocchi dipendono dai
+   permessi, e chi li ha tolti dalla sua pagina non se li ritrova qui. */
+const STRUMENTI_TELEFONO = ["r_crociere", "r_lampade", "r_olio"];
+
+function HomeTelefono({ dati, zone, vaiA, riquadri = [], schede = [] }) {
+  const strumenti = STRUMENTI_TELEFONO
+    .map((c) => riquadri.find((r) => r.codice === c && r.visibile !== false))
+    .filter(Boolean)
+    .map((r) => ({ codice: r.codice, nome: r.nome, icona: r.icona || "chevron-right", taglia: "2x1" }));
   return (
     <div className="dip-tel-home" data-giro="desk">
-      {HOME_TELEFONO.map((r, i) => (
+      {[...strumenti, ...HOME_TELEFONO.filter((r) => !r.scheda || schede.some((x) => x.codice === r.scheda))].map((r, i) => (
         <motion.section key={r.codice} className="dip-tel-blocco" {...entra(i)}>
           <h2 className="dip-tel-titolo">
             <Icon name={r.icona} size={15} color="var(--cra-red)" /> {r.nome}
@@ -977,6 +966,9 @@ function HomeTelefono({ dati, zone, vaiA }) {
 }
 
 function ContenutoRiquadro({ codice, dati, taglia, config, vaiA }) {
+  if (codice === "r_lampade") return <WidgetLampade taglia={taglia} vaiA={vaiA} />;
+  if (codice === "r_crociere") return <WidgetCrociere taglia={taglia} vaiA={vaiA} />;
+  if (codice === "r_olio") return <WidgetOlio taglia={taglia} vaiA={vaiA} />;
   if (codice === "r_annunci") {
     const d = densita(taglia, config);
     const righe = config?.solo === "nuovi"
@@ -989,7 +981,7 @@ function ContenutoRiquadro({ codice, dati, taglia, config, vaiA }) {
       <div className={`dip-mini-annunci ${d.foto ? "conFoto" : ""}`}>
         {righe.slice(0, d.quanti).map((a) => (
           <RigaRiquadro key={a.id} onClick={() => vaiA?.("bacheca", a.id)}
-            titolo={vaiA ? "Apri nella bacheca" : undefined}>
+            titolo={vaiA ? "Apri negli annunci" : undefined}>
             {d.foto && a.immagine && <FotoMini path={a.immagine} />}
             <span className="dip-mini-testo">
               <span className="dip-mini-titolo">
@@ -1054,7 +1046,7 @@ function ContenutoRiquadro({ codice, dati, taglia, config, vaiA }) {
           const g = giorniDa(s);
           return (
             <RigaRiquadro key={s.id} onClick={() => vaiA?.("schede", s.id)}
-              titolo={vaiA ? "Apri nel Card Center" : undefined}
+              titolo={vaiA ? "Apri in Materiale e promozioni" : undefined}
               coda={/* Quanto manca sta a destra e non si accorcia mai: è il
                        dato che fa decidere se muoversi oggi o domani. */
                 g != null ? (
@@ -1087,48 +1079,8 @@ function ContenutoRiquadro({ codice, dati, taglia, config, vaiA }) {
     );
   }
   if (codice === "r_clienti") {
-    /* Il portafoglio è dell'agente, non della singola promozione: il vecchio
-       conteggio leggeva una tabella rimasta vuota e diceva sempre zero. */
-    const n = dati.clienti.length;
-    if (!n) {
-      return (
-        <button type="button" className="dip-mini-tutti" onClick={() => vaiA?.("clienti")}>
-          Nessun cliente in carico — prendine qualcuno <Icon name="chevron-right" size={12} />
-        </button>
-      );
-    }
-    const d = densita(taglia, config);
-    const citta = new Set(dati.clienti.map((c) => c.citta).filter(Boolean)).size;
-    const elenco = config?.ordine === "citta"
-      ? [...dati.clienti].sort((a, b) => (a.citta ?? "").localeCompare(b.citta ?? ""))
-      : dati.clienti;
     return (
-      <div className="dip-mini-annunci">
-        <RigaRiquadro onClick={() => vaiA?.("clienti")} titolo="Vai ai tuoi clienti">
-          <span className="dip-mini-testo">
-            <span className="dip-conta-grosso">{numero(n)}</span>
-            <span className="dip-sub">
-              clienti in carico{citta ? ` · ${citta} località` : ""}
-            </span>
-          </span>
-        </RigaRiquadro>
-        {d.corpo > 0 && elenco.slice(0, d.quanti).map((c) => (
-          <RigaRiquadro key={c.officina_id} onClick={() => vaiA?.("clienti")}
-            titolo="Vai ai tuoi clienti">
-            <span className="dip-mini-testo">
-              <span className="dip-mini-titolo"><b>{c.ragione_sociale}</b></span>
-              <span className="dip-sub">
-                {c.codice_cliente ?? ""}{c.citta ? ` · ${c.citta}` : ""}
-              </span>
-            </span>
-          </RigaRiquadro>
-        ))}
-        {d.corpo > 0 && elenco.length > d.quanti && (
-          <button type="button" className="dip-mini-tutti" onClick={() => vaiA?.("clienti")}>
-            e altri {elenco.length - d.quanti} <Icon name="chevron-right" size={12} />
-          </button>
-        )}
-      </div>
+      <WidgetClienti taglia={taglia} quanti={densita(taglia, config).quanti} ordine={config?.ordine} miei={dati.clienti} vaiA={vaiA} />
     );
   }
   if (codice === "r_filiale") {
@@ -1394,10 +1346,10 @@ function Bacheca({ dipendente, puoGestire, zone, setErr, onConteggio, fuoco }) {
 
   return (
     <React.Fragment>
-      <p className="dip-regola">
+      <Spiega>
         Gli annunci con <b>«in testa al sito»</b> compaiono nella striscia scura sopra ogni pagina,
         anche fuori da qui. Scegliendo una o più <b>filiali</b> l'annuncio lo vede solo chi ci lavora.
-      </p>
+      </Spiega>
 
       {puoGestire && (
         <div className="adm-form">
@@ -1435,8 +1387,8 @@ function Bacheca({ dipendente, puoGestire, zone, setErr, onConteggio, fuoco }) {
                   <input type="file" accept="image/*" onChange={(e) => caricaFoto(e.target.files?.[0])} />
                   <span className="dip-sub">
                     {form.immagine
-                      ? "caricata ✓ — si vede nella bacheca, non nella striscia in testa al sito"
-                      : "compare solo qui nella bacheca: la striscia in alto resta una riga di testo"}
+                      ? "caricata ✓ — si vede negli annunci, non nella striscia in alto"
+                      : "compare solo qui negli annunci: la striscia in alto resta una riga di testo"}
                   </span>
                 </label>
                 <div className="adm-fld" style={{ marginTop: "12px" }}>
@@ -1507,20 +1459,24 @@ function Bacheca({ dipendente, puoGestire, zone, setErr, onConteggio, fuoco }) {
                 {a.zone?.length ? ` · ${a.zone.length} filiali` : puoGestire ? " · tutte le filiali" : ""}
               </span>
             </div>
-            {puoGestire && (
-              <React.Fragment>
-                <button className="adm-btn ghost mini" onClick={() => apriModifica(a)}>
-                  <Icon name="pencil" size={13} /> Modifica
-                </button>
-                <button className="adm-btn rosso mini" onClick={() => elimina(a)} aria-label={`Elimina ${a.titolo}`}>
-                  <Icon name="trash-2" size={13} />
-                </button>
-              </React.Fragment>
-            )}
-            {!a.letto && (
-              <button className="adm-btn ghost mini" onClick={() => leggi(a)}>
-                <Icon name="check" size={13} /> Letto
-              </button>
+            {(puoGestire || !a.letto) && (
+              <div className="dip-annuncio-azioni">
+                {!a.letto && (
+                  <button className="adm-btn mini" onClick={() => leggi(a)}>
+                    <Icon name="check" size={13} /> Letto
+                  </button>
+                )}
+                {puoGestire && (
+                  <React.Fragment>
+                    <button className="adm-btn ghost mini" onClick={() => apriModifica(a)}>
+                      <Icon name="pencil" size={13} /> Modifica
+                    </button>
+                    <button className="adm-btn ghost mini pericolo" onClick={() => elimina(a)} aria-label={`Elimina ${a.titolo}`}>
+                      <Icon name="trash-2" size={14} />
+                    </button>
+                  </React.Fragment>
+                )}
+              </div>
             )}
           </motion.div>
         ))}
@@ -1597,7 +1553,7 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
     () => (puoGestire ? tipi : tipi.filter((t) => t.id === "education")),
     [tipi, puoGestire],
   );
-  useEffect(() => { carica().catch(() => setErr("Non riesco a leggere il Card Center.")); }, [carica, setErr]);
+  useEffect(() => { carica().catch(() => setErr("Non riesco a caricare il materiale.")); }, [carica, setErr]);
 
   /* Arrivo da un riquadro della home su una scheda precisa: si apre quella,
      senza farla cercare in una griglia da centoquaranta. */
@@ -1713,17 +1669,17 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
 
   return (
     <React.Fragment>
-      <p className="dip-regola">
+      <Spiega>
         Qui c'è tutto il materiale. Solo le schede di tipo <b>promozione</b> si possono
         inoltrare come proposta d'ordine: le altre si consultano.
-      </p>
+      </Spiega>
 
       <div className="dip-barra-filtri">
         <div className="dip-filtro-riga">
           {puoScrivere && (
             <div className="dip-filtro-periodo">
               {[["corso", "In corso"], ["scadute", "Scadute"], ["tutte", "Tutte"]].map(([id, nome]) => (
-                <button key={id} className={`adm-tab ${stato === id ? "attivo" : ""}`}
+                <button key={id} className={`adm-tab ${stato === id ? "active" : ""}`}
                   onClick={() => setStato(id)}>
                   {nome} ({quante[id]})
                 </button>
@@ -1992,6 +1948,7 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
   const [busy, setBusy] = useState(null);
   const [q, setQ] = useState("");
   const [modulo, setModulo] = useState(null);
+  const [erroreInvio, setErroreInvio] = useState(null);
 
   /* Non si assegnano clienti a una promozione: la promozione si propone
      al PORTAFOGLIO dell'agente. Qui compare il suo elenco, con accanto
@@ -2011,12 +1968,14 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
   /* Quantità e note si scrivono nella riga, non in una finestrella del
      browser: il prompt di sistema non si può stilare, non si vede su mobile
      e cancella tutto se sfiori Esc. */
-  const apriModulo = (c, tipo) =>
+  const apriModulo = (c, tipo) => {
+    setErroreInvio(null);
     setModulo({ id: c.officina_id, tipo, q: String(c.quantita || 1), note: c.note ?? "" });
+  };
 
   const invia = async (valori) => {
     const m = modulo;
-    setBusy(m.id);
+    setBusy(m.id); setErroreInvio(null);
     try {
       const r = await api.inviaProposta({
         schedaId: scheda.id, officinaId: m.id,
@@ -2029,7 +1988,7 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
         : null);
       setModulo(null);
       carica();
-    } catch (e) { setErr(String(e?.message || "Invio non riuscito.")); }
+    } catch (e) { setErroreInvio(String(e?.message || "Proposta non inviata. Riprova.")); }
     finally { setBusy(null); }
   };
 
@@ -2087,7 +2046,7 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
                 <button className="adm-btn ghost mini" onClick={onModifica}>
                   <Icon name="pencil" size={13} /> Modifica
                 </button>
-                <button className="adm-btn rosso mini" onClick={onElimina} aria-label="Elimina la scheda">
+                <button className="adm-btn ghost mini pericolo" onClick={onElimina} aria-label="Elimina la scheda">
                   <Icon name="trash-2" size={13} />
                 </button>
               </React.Fragment>
@@ -2133,7 +2092,7 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
                 const c = (clienti ?? []).find((x) => x.officina_id === modulo.id);
                 return c ? (
                   <FinestraInvio key="invio" cliente={c} scheda={scheda} tipi={tipiDoc}
-                    busy={busy === modulo.id}
+                    busy={busy === modulo.id} errore={erroreInvio}
                     onAnnulla={() => setModulo(null)} onInvia={invia} />
                 ) : null;
               })()}
@@ -2142,7 +2101,7 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
             {clienti === null ? <p className="dip-sub">Caricamento…</p>
               : clienti.length === 0 ? (
                 <p className="dip-sub">
-                  Non hai clienti in carico. Vai in <b>I miei clienti</b> e prendine qualcuno.
+                  Non segui ancora nessun cliente. Vai in <b>Clienti</b>, cercane uno e premi «Chiedi di seguirlo».
                 </p>
               ) : (
                 <React.Fragment>
@@ -2225,213 +2184,6 @@ function DettaglioScheda({ scheda, dipendente, puoGestire, setErr, onChiudi, onM
           </div>
         )}
       </motion.aside>
-    </React.Fragment>
-  );
-}
-
-/* ============================================================
-   I MIEI CLIENTI — quello che l'agente ha in mano.
-   ============================================================ */
-function MieiClienti({ setErr }) {
-  const [righe, setRighe] = useState(null);
-  const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(null);
-  const [cerca, setCerca] = useState("");
-  const [trovate, setTrovate] = useState([]);
-  const [apriAggiunta, setApriAggiunta] = useState(false);
-
-  const carica = useCallback(async () => {
-    setRighe(await api.getClientiAgente());
-  }, []);
-  useEffect(() => { carica().catch(() => setErr("Non riesco a leggere i tuoi clienti.")); }, [carica, setErr]);
-
-  /* Ricerca nell'anagrafica, con l'attesa mentre si digita: sono migliaia
-     di righe, una richiesta per lettera non ha senso. */
-  useEffect(() => {
-    if (!cerca.trim()) { setTrovate([]); return undefined; }
-    let vivo = true;
-    const t = setTimeout(() => {
-      api.cercaOfficineLibere(cerca, 8)
-        .then((r) => vivo && setTrovate(r))
-        .catch(() => {});
-    }, 350);
-    return () => { vivo = false; clearTimeout(t); };
-  }, [cerca]);
-
-  const gia = useMemo(() => new Set((righe ?? []).map((r) => r.officina_id)), [righe]);
-
-  const prendi = async (o) => {
-    /* Non si toglie più niente a nessuno: ci si aggiunge. Ma è giusto sapere
-       prima che quel cliente lo lavora già qualcun altro — e che la cosa
-       verrà detta a chi di dovere, così non la si scopre dopo. */
-    if (o.seguito_da_altri && !o.e_mio && !window.confirm(
-      `${o.ragione_sociale} lo segue già ${(o.agenti ?? []).join(", ") || "un collega"}.\n\n`
-      + "Lo prendi anche tu? Non gli togli niente: lo vedete tutti e potete "
-      + "mandargli proposte. Ad Alessandro arriva un avviso, così ne parlate.",
-    )) return;
-    setBusy(o.id);
-    try {
-      await api.prendiCliente(o.id);
-      setCerca(""); setTrovate([]);
-      await carica();
-    } catch (e) { setErr(String(e?.message || "Non riesco a prendere in carico questo cliente.")); }
-    finally { setBusy(null); }
-  };
-
-  const lascia = async (r) => {
-    const altri = (r.condiviso_con ?? []).length;
-    if (!window.confirm(
-      `Lascio ${r.ragione_sociale}?\n\n`
-      + (altri
-        ? `Resta a ${r.condiviso_con.join(", ")}: esci solo tu. `
-        : "Torna disponibile per chiunque. ")
-      + "Gli esiti già registrati restano.",
-    )) return;
-    setBusy(r.officina_id);
-    try { await api.lasciaCliente(r.officina_id); await carica(); }
-    catch { setErr("Non riesco a lasciare questo cliente."); }
-    finally { setBusy(null); }
-  };
-
-  const viste = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return righe ?? [];
-    return (righe ?? []).filter((r) =>
-      `${r.ragione_sociale ?? ""} ${r.codice_cliente ?? ""} ${r.citta ?? ""} ${r.piva ?? ""}`
-        .toLowerCase().includes(t));
-  }, [righe, q]);
-
-  if (!righe) return <p className="dip-vuoto">Caricamento…</p>;
-
-  return (
-    <React.Fragment>
-      <p className="dip-regola">
-        Il tuo portafoglio: i clienti che segui tu. Un cliente può essere seguito
-        anche da un collega — capita, e non toglie niente a nessuno: si vede
-        scritto sulla riga. Le promozioni non si assegnano cliente per cliente:
-        <b> aprendo una promozione nel Card Center trovi questo elenco</b> e scegli
-        a chi mandarla.
-      </p>
-
-      <div className="adm-form">
-        <button className="adm-btn ghost" style={{ alignSelf: "flex-start" }}
-          onClick={() => setApriAggiunta((v) => !v)}>
-          <Icon name={apriAggiunta ? "chevron-up" : "plus"} size={14} /> Prendi in carico un cliente
-        </button>
-        <AnimatePresence>
-          {apriAggiunta && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }} style={{ overflow: "hidden" }}>
-              <label className="adm-fld" style={{ marginTop: "12px", maxWidth: "480px" }}>
-                <span>Cerca in anagrafica</span>
-                <input type="search" value={cerca} placeholder="nome, codice cliente o partita IVA…"
-                  onChange={(e) => setCerca(e.target.value)} />
-              </label>
-              {cerca.trim() && trovate.length === 0 && (
-                <p className="dip-sub" style={{ marginTop: "8px" }}>
-                  Nessun cliente con «{cerca.trim()}» nel nome, nel codice, nella città o nella
-                  partita IVA. Prova con meno lettere: la ricerca cerca il pezzo esatto.
-                </p>
-              )}
-              {/* Un risultato per riga, col pulsante che sul telefono prende
-                  tutta la larghezza: prendere un cliente è il gesto che si fa
-                  in piedi davanti a un'officina, non seduti alla scrivania. */}
-              {trovate.map((o, i) => (
-                <motion.div key={o.id} className="dip-trovato" {...entra(i)}>
-                  <span className="dip-trovato-chi">
-                    <b>{o.ragione_sociale}</b>
-                    <span className="dip-sub">
-                      {o.codice_cliente ?? "—"}{o.citta ? ` · ${o.citta}` : ""}{o.provincia ? ` (${o.provincia})` : ""}
-                    </span>
-                  </span>
-                  {/* Tre situazioni, tre risposte. Prima ce n'era una sola:
-                      i clienti già affidati non uscivano nemmeno dalla
-                      ricerca, e il pannello diceva «nessun cliente trovato»
-                      di uno che c'era. */}
-                  {gia.has(o.id) || o.e_mio
-                    ? <span className="dip-esito accettata">già tuo</span>
-                    : o.seguito_da_altri
-                      ? (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                          <span className="dip-sub">lo segue <b>{(o.agenti ?? []).join(", ") || "un collega"}</b></span>
-                          <button className="adm-btn ghost mini" disabled={busy === o.id}
-                            onClick={() => prendi(o)}>
-                            <Icon name="plus" size={13} /> {busy === o.id ? "Prendo…" : "Prendilo anche tu"}
-                          </button>
-                        </span>
-                      )
-                      : (
-                        <button className="adm-btn" disabled={busy === o.id} onClick={() => prendi(o)}>
-                          <Icon name="plus" size={14} /> {busy === o.id ? "Prendo…" : "Prendi in carico"}
-                        </button>
-                      )}
-                </motion.div>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Come nel Card Center: l'ancora del giro sta sul contenitore, così
-          esiste anche per chi non ha ancora nessun cliente. */}
-      <div data-giro="clienti">
-        {righe.length === 0 ? (
-          <p className="dip-vuoto">Non hai ancora clienti. Usa «Prendi in carico un cliente» qui sopra.</p>
-        ) : (
-          <React.Fragment>
-            <div className="adm-filtri">
-              <input type="search" value={q} placeholder="Cerca fra i tuoi clienti…"
-                onChange={(e) => setQ(e.target.value)} />
-              <span className="dip-sub" style={{ marginLeft: "auto" }}>
-                {viste.length} di {righe.length} client{righe.length === 1 ? "e" : "i"}
-              </span>
-            </div>
-            <div className="dip-tab-scroll">
-              {/* `a-schede`: sul telefono ogni riga diventa una scheda con le
-                  etichette accanto ai valori. Cinque colonne su 390 pixel non
-                  si leggono, e scorrere di lato per vedere il telefono di un
-                  cliente è un lavoro, non una consultazione. */}
-              <table className="dip-tabella a-schede">
-                <thead><tr><th>Cliente</th><th>Codice</th><th>Dove</th><th>Contatti</th><th /></tr></thead>
-                <tbody>
-                  {viste.map((r, i) => (
-                    <motion.tr key={r.officina_id} {...entra(i)}>
-                      <td>
-                        {r.ragione_sociale}
-                        {/* Sapere che un cliente lo lavora anche un collega
-                            cambia come ci si va: meglio leggerlo qui che
-                            scoprirlo davanti all'officina. */}
-                        {(r.condiviso_con ?? []).length > 0 && (
-                          <span className="dip-sub" style={{ display: "block" }}>
-                            <Icon name="users" size={11} /> anche {r.condiviso_con.join(", ")}
-                          </span>
-                        )}
-                      </td>
-                      <td className="dip-sub" data-etichetta="Codice">{r.codice_cliente || "—"}</td>
-                      <td className="dip-sub" data-etichetta="Dove">
-                        {r.citta || "—"}{r.provincia ? ` (${r.provincia})` : ""}
-                      </td>
-                      <td className="dip-sub" data-etichetta="Contatti">
-                        {r.telefono
-                          ? <a href={`tel:${String(r.telefono).replace(/\s+/g, "")}`}>{r.telefono}</a>
-                          : "—"}
-                        {r.email ? <br /> : null}
-                        {r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : ""}
-                      </td>
-                      <td className="dip-tab-azioni" style={{ textAlign: "right" }}>
-                        <button className="adm-btn rosso mini" disabled={busy === r.officina_id}
-                          onClick={() => lascia(r)} aria-label={`Lascia ${r.ragione_sociale}`}>
-                          <Icon name="x" size={12} /> Lascia
-                        </button>
-                      </td>
-                    </motion.tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </React.Fragment>
-        )}
-      </div>
     </React.Fragment>
   );
 }
@@ -2525,8 +2277,13 @@ function Kpi({ etichetta, valore, nota, forte, ora, prima, soldi }) {
    Disegnato a mano in SVG: aggiungere una libreria di grafici per questo
    sarebbe mezzo megabyte per sei rettangoli. */
 function GraficoAndamento({ mesi }) {
+  /* Rimpicciolire il disegno rimpicciolisce anche le scritte: sul telefono
+     diventavano quattro punti. Lì è un disegno più stretto e alto, con i mesi
+     scritti uno sì e uno no quando non ci stanno. */
+  const stretto = useMobile();
   if (!mesi.length) return <p className="dip-vuoto">Nessun dato nel periodo.</p>;
-  const W = 900, H = 300, PL = 62, PR = 46, PT = 18, PB = 34;
+  const W = stretto ? 350 : 900, H = stretto ? 260 : 300, PL = stretto ? 52 : 62, PR = stretto ? 26 : 46, PT = 18, PB = 34;
+  const ogni = stretto ? Math.max(1, Math.ceil(mesi.length / 6)) : 1;
   const gw = W - PL - PR, gh = H - PT - PB;
   const maxV = Math.max(1, ...mesi.map((m) => m.valore));
   const maxN = Math.max(1, ...mesi.map((m) => Math.max(m.accettate, m.rifiutate)));
@@ -2571,8 +2328,8 @@ function GraficoAndamento({ mesi }) {
                 animate={{ y: PT + gh - hm, height: Math.max(0, hm) }}
                 transition={{ duration: 0.5, delay: i * 0.03 + 0.05, ease: [0.16, 1, 0.3, 1] }} />
               <text x={x(i)} y={H - 12} textAnchor="middle" className="dip-svg-asse">
-                {meseCorto(m.mese)}
-                {(i === 0 || annoDi(m.mese) !== annoDi(mesi[i - 1].mese)) && (
+                {(mesi.length - 1 - i) % ogni === 0 ? meseCorto(m.mese) : ""}
+                {!stretto && (i === 0 || annoDi(m.mese) !== annoDi(mesi[i - 1].mese)) && (
                   <tspan className="dip-svg-anno"> {String(annoDi(m.mese)).slice(2)}</tspan>
                 )}
               </text>
@@ -2715,10 +2472,10 @@ function Statistiche({ setErr, puoGestire }) {
       <div className="dip-barra-filtri">
         <div className="dip-filtro-periodo">
           {PERIODI.map((p) => (
-            <button key={p.id} className={`adm-tab ${periodo === p.id ? "attivo" : ""}`}
+            <button key={p.id} className={`adm-tab ${periodo === p.id ? "active" : ""}`}
               onClick={() => setPeriodo(p.id)}>{p.nome}</button>
           ))}
-          <button className={`adm-tab ${periodo === "libero" ? "attivo" : ""}`}
+          <button className={`adm-tab ${periodo === "libero" ? "active" : ""}`}
             onClick={() => setPeriodo("libero")}>Da… a…</button>
         </div>
 
@@ -2761,12 +2518,12 @@ function Statistiche({ setErr, puoGestire }) {
         </div>
       </div>
 
-      <p className="dip-regola">
+      <Spiega>
         Si conta la <b>proposta</b>: una riga per ogni volta che una promozione è partita verso un
         cliente. Il <b>valore</b> è quantità × prezzo, congelato al momento dell'invio; il
         <b> margine</b> è quel che resta tolto il costo. Il confronto in piccolo è col periodo
         precedente di pari durata.
-      </p>
+      </Spiega>
 
       {r.proposte === 0 ? (
         <p className="dip-vuoto">Nessuna proposta con questi filtri.</p>
@@ -2816,7 +2573,7 @@ function Statistiche({ setErr, puoGestire }) {
             </h2>
             <div className="dip-filtro-periodo">
               {ORDINI_AGENTE.map((o) => (
-                <button key={o.id} className={`adm-tab ${ordine === o.id ? "attivo" : ""}`}
+                <button key={o.id} className={`adm-tab ${ordine === o.id ? "active" : ""}`}
                   onClick={() => setOrdine(o.id)}>{o.nome}</button>
               ))}
             </div>
@@ -3214,7 +2971,7 @@ function Profilo({ dipendente, ruolo, setErr, schedeVisibili = [], rivediGiro })
         )}
         <Kpi etichetta="Schede lette" valore={numero(numeri.schede_lette)}
           nota={`su ${numero(numeri.schede_totali)} in corso`} />
-        <Kpi etichetta="Bacheca" valore={`${numeri.annunci_letti}/${numeri.annunci_totali}`}
+        <Kpi etichetta="Annunci" valore={`${numeri.annunci_letti}/${numeri.annunci_totali}`}
           nota="annunci letti" />
       </div>
 
@@ -3223,10 +2980,10 @@ function Profilo({ dipendente, ruolo, setErr, schedeVisibili = [], rivediGiro })
       <h2 className="dip-card-titolo" style={{ marginTop: "var(--space-6)" }}>
         <Icon name="shield-check" size={14} color="var(--cra-red)" /> Traguardi
       </h2>
-      <p className="dip-regola">
+      <Spiega>
         Si conquistano lavorando, non cliccando: ogni gradino legge i numeri veri delle tue
         proposte. Nessuna classifica con i colleghi — questa è la tua strada.
-      </p>
+      </Spiega>
       <div className="dip-badge-griglia">
         {traguardi.map((t, i) => <Traguardo key={t.codice} t={t} i={i} />)}
       </div>
@@ -3259,110 +3016,6 @@ function Profilo({ dipendente, ruolo, setErr, schedeVisibili = [], rivediGiro })
           </div>
         </React.Fragment>
       )}
-    </React.Fragment>
-  );
-}
-
-/* ============================================================
-   FINESTRA D'INVIO — quantità, documento, note.
-
-   Sostituisce il modulo che stava schiacciato dentro la cella della tabella:
-   là i campi erano larghi due centimetri e sul telefono non si toccavano.
-   Su schermo grande è una finestra al centro, sul telefono un foglio che
-   sale dal basso — stesso codice, perché è lo stesso gesto.
-
-   Il documento ha quattro scelte: la prima è quella abituale del cliente,
-   già selezionata. Chi non ha niente da cambiare preme invia e basta.
-   ============================================================ */
-function FinestraInvio({ cliente, scheda, tipi, busy, onAnnulla, onInvia }) {
-  const [q, setQ] = useState(String(cliente.quantita || 1));
-  const [note, setNote] = useState(cliente.note ?? "");
-  /* Parte già sul documento del cliente: quasi sempre è quello giusto e non
-     serve toccare niente. È un tipo vero come gli altri — «predefinito»
-     significa «quello che il gestionale ha su questo cliente», che noi non
-     abbiamo importato e quindi non fingiamo di sapere. */
-  const [doc, setDoc] = useState(cliente.documento_predefinito || "");
-
-  /* Esc chiude, come ci si aspetta da qualunque finestra. */
-  useEffect(() => {
-    const tasto = (e) => { if (e.key === "Escape") onAnnulla(); };
-    window.addEventListener("keydown", tasto);
-    return () => window.removeEventListener("keydown", tasto);
-  }, [onAnnulla]);
-
-  const passo = (d) => setQ((v) => String(Math.max(1, (Number(v) || 1) + d)));
-
-  return (
-    <React.Fragment>
-      <motion.div className="dip-velo" onClick={onAnnulla}
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-      <motion.div className="dip-finestra" role="dialog" aria-modal="true"
-        aria-label={`Proposta a ${cliente.ragione_sociale}`}
-        initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
-
-        <header className="dip-fin-testa">
-          <div>
-            <span className="dip-sub">Proposta d'ordine</span>
-            <h2>{cliente.ragione_sociale}</h2>
-            <span className="dip-sub">
-              {cliente.codice_cliente ? `${cliente.codice_cliente} · ` : ""}{scheda.titolo}
-            </span>
-          </div>
-          <button type="button" className="adm-btn ghost mini" onClick={onAnnulla} aria-label="Chiudi">
-            <Icon name="x" size={14} />
-          </button>
-        </header>
-
-        <div className="dip-fin-corpo">
-          <div className="dip-campo">
-            <span className="dip-campo-nome">Quantità</span>
-            {/* I due pulsanti non sono un vezzo: su un telefono azzeccare
-                le frecciette di un campo numerico è impossibile. */}
-            <div className="dip-quantita">
-              <button type="button" onClick={() => passo(-1)} aria-label="Diminuisci">
-                <Icon name="minus" size={16} />
-              </button>
-              <input type="number" inputMode="numeric" min="1" step="1" value={q}
-                onChange={(e) => setQ(e.target.value)} aria-label="Quantità" />
-              <button type="button" onClick={() => passo(1)} aria-label="Aumenta">
-                <Icon name="plus" size={16} />
-              </button>
-            </div>
-          </div>
-
-          <div className="dip-campo">
-            <span className="dip-campo-nome">Documento da emettere</span>
-            <div className="dip-scelte">
-              {tipi.map((t) => (
-                <button key={t.codice} type="button"
-                  className={`dip-scelta ${doc === t.codice ? "on" : ""}`}
-                  onClick={() => setDoc(t.codice)}>
-                  <b>{t.nome}</b>
-                  <span>
-                    {t.codice}
-                    {t.codice === cliente.documento_predefinito ? " · abituale di questo cliente" : ""}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="dip-campo">
-            <span className="dip-campo-nome">Note</span>
-            <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)}
-              placeholder="Consegna, riferimenti, accordi presi… (facoltativo)" />
-          </div>
-        </div>
-
-        <footer className="dip-fin-piede">
-          <button type="button" className="adm-btn ghost" onClick={onAnnulla}>Annulla</button>
-          <button type="button" className="adm-btn" disabled={busy}
-            onClick={() => onInvia({ quantita: Number(q) || 1, note: note || null, documento: doc || null })}>
-            <Icon name="mail" size={15} /> {busy ? "Invio…" : "Conferma e invia"}
-          </button>
-        </footer>
-      </motion.div>
     </React.Fragment>
   );
 }
@@ -3453,11 +3106,11 @@ function Notifiche({ setErr }) {
       <h2 className="dip-card-titolo" style={{ marginTop: "var(--space-6)" }}>
         <Icon name="bell" size={14} color="var(--cra-red)" /> Notifiche
       </h2>
-      <p className="dip-regola">
+      <Spiega>
         Avvisano di una promozione nuova o di un annuncio della tua filiale anche a sito
         chiuso. Il permesso va dato una volta per ogni dispositivo: il telefono e il
         computer sono due iscrizioni diverse.
-      </p>
+      </Spiega>
 
       {negato ? (
         <p className="dip-sub" style={{ color: "var(--cra-red)" }}>

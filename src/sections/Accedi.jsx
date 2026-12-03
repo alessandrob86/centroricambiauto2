@@ -215,7 +215,7 @@ export function Accedi({ onNavigate }) {
           {dipendente.zone?.nome ? `, filiale di ${dipendente.zone.nome}` : ""}.
         </p>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center" }}>
-          <Button variant="accent" iconRight={<Icon name="arrow-right" size={16} />} onClick={() => onNavigate("interno")}>
+          <Button variant="accent" style={{ lineHeight: 1.15, minHeight: "48px" }} iconRight={<Icon name="arrow-right" size={16} />} onClick={() => onNavigate("interno")}>
             Entra nell'area interna
           </Button>
           {isAdmin && (
@@ -227,7 +227,7 @@ export function Accedi({ onNavigate }) {
             Vai al sito
           </Button>
         </div>
-        <Button variant="ghost" size="sm" iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
+        <Button variant="ghost" size="sm" style={{ minHeight: "44px" }} iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
           Esci
         </Button>
       </StatusBox>
@@ -249,7 +249,7 @@ export function Accedi({ onNavigate }) {
               </Button>
             )}
           </div>
-          <Button variant="ghost" size="sm" iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
+          <Button variant="ghost" size="sm" style={{ minHeight: "44px" }} iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
             Esci
           </Button>
         </StatusBox>
@@ -261,7 +261,7 @@ export function Accedi({ onNavigate }) {
             Il tuo account <strong>{officina.ragione_sociale}</strong> è attivo ma non è ancora
             abilitato agli ordini su CRA Store. Contattaci per richiedere l'abilitazione.
           </p>
-          <Button variant="ghost" size="sm" iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
+          <Button variant="ghost" size="sm" style={{ minHeight: "44px" }} iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
             Esci
           </Button>
         </StatusBox>
@@ -273,7 +273,7 @@ export function Accedi({ onNavigate }) {
             L'accesso di <strong>{officina.ragione_sociale}</strong> è momentaneamente sospeso.
             Contattaci per maggiori informazioni.
           </p>
-          <Button variant="ghost" size="sm" iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
+          <Button variant="ghost" size="sm" style={{ minHeight: "44px" }} iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
             Esci
           </Button>
         </StatusBox>
@@ -286,7 +286,7 @@ export function Accedi({ onNavigate }) {
             Verifichiamo i dati e ti abilitiamo noi: fino ad allora il catalogo con i tuoi prezzi
             e le proposte d'ordine restano chiusi. Ti avvisiamo via email appena è fatta.
           </p>
-          <Button variant="ghost" size="sm" iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
+          <Button variant="ghost" size="sm" style={{ minHeight: "44px" }} iconLeft={<Icon name="log-out" size={14} />} onClick={signOut}>
             Esci
           </Button>
         </StatusBox>

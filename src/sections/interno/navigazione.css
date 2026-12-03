@@ -1,0 +1,87 @@
+/* La barra dell'area interna (area del personale e back-office). Prefisso `nav-int-`. */
+.nav-int { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: var(--space-5); }
+.nav-int-riga { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.nav-int-nascosto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.nav-int-titolo {
+  margin: 0; min-width: 0; font-family: var(--font-brand); font-weight: var(--fw-black);
+  font-size: 22px; line-height: 1.1; color: var(--text-strong);
+}
+
+.nav-int-sezioni { flex: 1 1 auto; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 3px; margin: -3px; }
+.nav-int-sezione {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 16px; cursor: pointer;
+  border: 0; border-radius: var(--radius-md, 6px); background: transparent; color: var(--text-strong);
+  font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.nav-int-sezione:hover { background: var(--char-100, #e9edeb); }
+.nav-int-sezione.on { background: var(--cra-charcoal); color: var(--cra-white); }
+.nav-int-sezione:focus-visible, .nav-int-voce:focus-visible, .nav-int-io:focus-visible, .nav-int-foglio-voce:focus-visible {
+  outline: 3px solid var(--cra-gold); outline-offset: 1px;
+}
+
+.nav-int-voci { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.nav-int-voce {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px; cursor: pointer;
+  border: 2px solid var(--border-strong); border-radius: 999px; background: var(--surface-card); color: var(--text-strong);
+  font-family: var(--font-brand); font-weight: var(--fw-semibold, 600); font-size: 15px;
+}
+.nav-int-voce:hover { border-color: var(--cra-charcoal); }
+.nav-int-voce.on { border-color: var(--cra-red); box-shadow: inset 0 0 0 1px var(--cra-red); font-weight: var(--fw-bold); }
+
+.nav-int-io {
+  flex: none; display: inline-flex; align-items: center; gap: 12px; padding: 4px; min-height: 48px; cursor: pointer;
+  border: 0; border-radius: var(--radius-md, 6px); background: none; text-align: right;
+  font-family: var(--font-body); font-size: 13px; color: var(--text-muted);
+}
+.nav-int-io b { display: block; font-family: var(--font-brand); font-size: 15px; color: var(--text-strong); }
+.nav-int-io:hover b, .nav-int-io.on b { color: var(--cra-red); }
+@media (max-width: 1180px) { .nav-int-io > span:first-child:not(.dip-faccia):not(.nav-int-iniziali) { display: none; } }
+
+.nav-int-tasti { flex: none; display: inline-flex; gap: 4px; }
+.nav-int-tasto { position: relative; width: 46px; height: 46px; display: grid; place-items: center; cursor: pointer; border: 0; border-radius: 50%; background: none; color: var(--text-strong); }
+.nav-int-tasto:hover, .nav-int-tasto[aria-expanded="true"] { background: var(--char-100, #e9edeb); }
+.nav-int-tasto:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
+.nav-int-tasto .dip-giu-bollo { top: 2px; right: 0; min-width: 18px; height: 18px; border-radius: 9px; font-size: 12px; }
+
+.nav-int-iniziali {
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: var(--cra-charcoal); color: var(--cra-white); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 15px;
+}
+.nav-int-striscia { display: flex; justify-content: flex-end; gap: 12px; margin: -8px 0 14px; }
+
+/* Si muove soltanto: niente opacità, così il contenuto c'è anche se l'animazione non parte. */
+@media (prefers-reduced-motion: no-preference) {
+  .nav-int-corpo { animation: nav-int-entra 0.2s var(--ease-out); }
+  @keyframes nav-int-entra { from { transform: translateY(8px); } to { transform: none; } }
+}
+
+/* ── «Altro» sul telefono: un elenco grande ─────────────────────────────── */
+.nav-int-foglio {
+  position: fixed; left: 0; right: 0; z-index: 62; bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 140px); overflow-y: auto; display: grid; gap: 12px; padding: 16px 14px;
+  background: var(--surface-card); border-top: 3px solid var(--cra-gold);
+}
+.nav-int-foglio-gruppo { display: grid; gap: 6px; }
+.nav-int-foglio-titolo {
+  display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted);
+  font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 13px;
+}
+.nav-int-foglio-voce {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 10px 14px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md, 6px); background: var(--surface-card); color: var(--text-strong);
+  font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 17px; text-align: left; cursor: pointer;
+}
+.nav-int-foglio-voce.on { border-color: var(--cra-red); box-shadow: inset 0 0 0 1px var(--cra-red); }
+
+/* Con l'elenco aperto i due pulsanti tondi coprirebbero le voci. */
+body:has(.nav-int-foglio) :is(.dip-camp, .dip-feed, .cra-su) { display: none !important; }
+
+@media (max-width: 760px) {
+  .nav-int { margin-bottom: 14px; }
+  /* le voci scorrono in orizzontale: due righe di pulsanti ruberebbero lo schermo */
+  .nav-int-voci { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
+  .nav-int-voce { flex: none; }
+  .adm-page:has(.dip-giu) { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { .nav-int-sezione { transition: none; } }

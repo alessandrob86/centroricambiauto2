@@ -31,7 +31,7 @@ const oggi = () => new Date().toISOString().slice(0, 10);
 
 /* ---------- il catalogo d'acquisto (lo legge tutto il personale) ---------- */
 
-/* I prezzi del marchio della casa non stanno nel modulo: li scrive il Foglio MASTER nel catalogo del
+/* I prezzi del marchio della casa non stanno nel modulo: li scrive il foglio «Listini L2F e acquisti» nel catalogo del
    sito, e il nucleo li passa in sola lettura (codice, prezzo, unità «litro» o «pezzo»). Se la funzione
    non risponde, il modulo funziona lo stesso: la casa resta senza prezzo. */
 async function prezziCasa() {
@@ -69,6 +69,32 @@ export async function caricaAcquisto() {
     tutte(() => supabase.from("mod_lub_import").select("id, marchio_id, nome_file, fonte, valido_dal, stato, riepilogo, creato_il").order("valido_dal", { ascending: false }), "Impossibile caricare i listini."),
   ]);
   return { costi, condizioni, rotazione, impostazioni, segnalazioni, listini };
+}
+
+/* ---------- le schede acq_ del foglio Google «Listini L2F e acquisti» (solo amministratore) ---------- */
+
+/* La edge function risponde { error: "…" } con un testo già pronto per la pagina. */
+async function funzione(nome, body, quandoVaMale) {
+  const { data, error } = await supabase.functions.invoke(nome, { body });
+  if (error) {
+    let testo = null;
+    try { testo = (await error.context?.json())?.error ?? null; } catch { /* risposta non JSON */ }
+    throw new Error(testo || quandoVaMale);
+  }
+  return data;
+}
+
+export const leggiFoglioAcquisti = () =>
+  funzione("acquisti-foglio", { azione: "leggi" }, "Non riesco a leggere il foglio degli acquisti.");
+
+export const scriviNelFoglioAcquisti = (schede) =>
+  funzione("acquisti-foglio", { azione: "scrivi", schede }, "Non riesco a scrivere nel foglio degli acquisti.");
+
+/* Una transazione sola nel database: o entrano tutte le modifiche o nessuna. */
+export async function applicaCostiDalFoglio(modifiche) {
+  const { data, error } = await supabase.rpc("mod_lub_applica_costi", { p_modifiche: modifiche });
+  if (error) throw error.code === "42501" ? errore(error) : new Error(error.message || "Non riesco a salvare i prezzi d'acquisto.");
+  return data;
 }
 
 /* ---------- prezzi di vendita (li scrive l'amministratore) ---------- */

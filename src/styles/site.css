@@ -5,6 +5,8 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 html, body { margin: 0; }
+/* I pulsanti non ereditano il carattere da soli: il testo dentro usciva in Arial. */
+button { font-family: inherit; }
 body { font-family: var(--font-body); color: var(--text-body); background: var(--surface-page); }
 a { color: var(--cra-red); }
 ::selection { background: var(--cra-gold); color: var(--char-900); }
@@ -73,53 +75,57 @@ html, body { overflow-x: clip; }
 }
 
 /* Griglie di sezione */
-.grid-services { grid-template-columns: repeat(3, 1fr); }
-.stats-featured { grid-template-columns: repeat(3, 1fr); }
-.stats-strip { grid-template-columns: repeat(5, 1fr); }
-.strengths-grid { grid-template-columns: 0.9fr 1.1fr; }
-.locations-grid { grid-template-columns: 0.42fr 0.58fr; }
-.footer-grid { grid-template-columns: 1.4fr 1fr 1fr 1.2fr; }
-.contact-grid { grid-template-columns: 1.2fr 0.8fr; }
-.form-grid { grid-template-columns: 1fr 1fr; }
-.about-story { grid-template-columns: 1.1fr 0.9fr; }
-.about-stats { grid-template-columns: repeat(4, 1fr); }
-.about-values { grid-template-columns: repeat(2, 1fr); }
-.about-timeline { grid-template-columns: repeat(4, 1fr); }
+.grid-services { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats-featured { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.strengths-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+.locations-grid { grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr); }
+.footer-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.contact-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+.form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.about-story { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); }
+.about-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.about-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.about-timeline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 @media (max-width: 960px) {
-  .grid-services { grid-template-columns: repeat(2, 1fr); }
-  .stats-strip { grid-template-columns: repeat(3, 1fr); }
-  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .grid-services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .footer-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  .strengths-grid { grid-template-columns: 1fr; }
-  .locations-grid { grid-template-columns: 1fr; }
+  .strengths-grid { grid-template-columns: minmax(0, 1fr); }
+  .locations-grid { grid-template-columns: minmax(0, 1fr); }
   .locations-map { min-height: 380px !important; position: relative; }
-  .contact-grid { grid-template-columns: 1fr; }
-  .about-story { grid-template-columns: 1fr; }
+  /* minmax(0, …): con «1fr» una mail lunga allarga la colonna oltre lo schermo */
+  .contact-grid { grid-template-columns: minmax(0, 1fr); }
+  .about-story { grid-template-columns: minmax(0, 1fr); }
+  .about-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 800px) {
-  .about-stats { grid-template-columns: repeat(2, 1fr); }
-  .about-timeline { grid-template-columns: repeat(2, 1fr); }
+  .about-timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .stats-featured { grid-template-columns: 1fr; gap: var(--space-6) !important; }
+  .stats-featured { grid-template-columns: minmax(0, 1fr); gap: var(--space-6) !important; }
 }
 @media (max-width: 700px) {
-  .about-values { grid-template-columns: 1fr; }
+  .about-values { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
-  .grid-services { grid-template-columns: 1fr; }
-  .form-grid { grid-template-columns: 1fr; }
+  .grid-services { grid-template-columns: minmax(0, 1fr); }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .stats-strip { grid-template-columns: repeat(2, 1fr); }
+  .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .footer-grid { grid-template-columns: 1fr; }
+  .footer-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
-  .about-timeline { grid-template-columns: 1fr; }
+  .about-timeline { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  .about-stats { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* --- Hero entrance (base style = visible; animate FROM hidden, gated on .hero-play) --- */

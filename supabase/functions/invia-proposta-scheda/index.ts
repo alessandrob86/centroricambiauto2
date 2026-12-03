@@ -113,17 +113,33 @@ Deno.serve(async (req: Request) => {
       return json({ error: "questo tipo di scheda non si può inoltrare come proposta" }, 400);
     }
 
-    const { data: off } = await admin
+    /* Un errore del database NON è «cliente non trovato». Confonderli ha tenuto
+       nascosto per tre mesi un guasto vero: si chiedeva una colonna tolta il
+       29/08/2026 (l'agente unico, sostituito da `officina_agenti`) e a chiunque
+       si rispondeva che il suo cliente non esisteva. */
+    const { data: off, error: erroreCliente } = await admin
       .from("officine")
-      .select("id, ragione_sociale, codice_cliente, piva, citta, provincia, telefono, email, documento_predefinito, agente_id")
+      .select("id, ragione_sociale, codice_cliente, piva, citta, provincia, telefono, email, documento_predefinito")
       .eq("id", officina_id).maybeSingle();
+    if (erroreCliente) {
+      console.error("invia-proposta-scheda: cliente", erroreCliente);
+      return json({ error: "non riesco a leggere il cliente: riprova" }, 500);
+    }
     if (!off) return json({ error: "cliente non trovato" }, 404);
 
-    /* Essere personale attivo non basta: il cliente dev'essere il proprio.
+    /* Essere personale attivo non basta: il cliente dev'essere fra i propri.
        Senza questo un rappresentante si intesta proposte "accettate" sui
-       clienti dei colleghi — le sue statistiche salgono e le loro si sporcano. */
-    if (!RUOLI_SENZA_PORTAFOGLIO.includes(dip.ruolo) && (off as any).agente_id !== dip.id) {
-      return json({ error: "questo cliente non è in carico a te" }, 403);
+       clienti dei colleghi — le sue statistiche salgono e le loro si sporcano.
+       Un cliente può avere più agenti: basta essere uno di loro. */
+    if (!RUOLI_SENZA_PORTAFOGLIO.includes(dip.ruolo)) {
+      const { data: affido, error: erroreAffido } = await admin
+        .from("officina_agenti").select("dipendente_id")
+        .eq("officina_id", officina_id).eq("dipendente_id", dip.id).maybeSingle();
+      if (erroreAffido) {
+        console.error("invia-proposta-scheda: affido", erroreAffido);
+        return json({ error: "non riesco a controllare i tuoi clienti: riprova" }, 500);
+      }
+      if (!affido) return json({ error: "questo cliente non è in carico a te" }, 403);
     }
 
     const RESEND = Deno.env.get("RESEND_API_KEY_CRA");

@@ -22,7 +22,7 @@ const { useState, useEffect, useCallback, useMemo } = React;
    ============================================================ */
 
 export default function Lub(props) {
-  const { puoGestire, isAdmin, setErr } = props;
+  const { puoGestire, isAdmin, setErr, fuoco } = props;
   const [catalogo, setCatalogo] = useState(null);
   const [acquisto, setAcquisto] = useState(null);
   const [errore, setErrore] = useState(null);
@@ -41,6 +41,10 @@ export default function Lub(props) {
   }, [puoGestire]);
 
   useEffect(() => { carica(); }, [carica]);
+
+  /* Dal riquadro della propria pagina si arriva con la ricerca già scritta («q=5W-30»). */
+  const ricerca = typeof fuoco === "string" && fuoco.startsWith("q=") ? decodeURIComponent(fuoco.slice(2)) : "";
+  useEffect(() => { if (ricerca) setPagina("trova"); }, [ricerca]);
 
   const indici = useMemo(() => (catalogo ? costruisciIndici(catalogo, acquisto) : null), [catalogo, acquisto]);
 
@@ -93,7 +97,7 @@ export default function Lub(props) {
         </div>
         <div className="mod-lub-striscia" />
       </header>
-      {pagina === "trova" && <TrovaOlio {...comuni} apriNellOrdine={puoGestire ? apriNellOrdine : null} />}
+      {pagina === "trova" && <TrovaOlio {...comuni} ricercaIniziale={ricerca} apriNellOrdine={puoGestire ? apriNellOrdine : null} />}
       {pagina === "ordine" && puoGestire && <Ordine {...comuni} richiesta={richiestaOrdine} />}
       {pagina === "prezzi" && puoGestire && <PrezziVendita {...comuni} cambiaPrezzoLocale={cambiaPrezzoLocale} />}
       {pagina === "listini" && isAdmin && <Listini {...comuni} />}

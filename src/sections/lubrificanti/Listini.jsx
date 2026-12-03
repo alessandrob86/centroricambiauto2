@@ -4,6 +4,7 @@ import { dataIt } from "./aiuti.js";
 import * as api from "./api.js";
 import { numero, TETTI_PARTENZA, GIORNI_PERIODO_ABC } from "./calcolo.js";
 import Specifiche from "./Specifiche.jsx";
+import DalFoglio from "./DalFoglio.jsx";
 
 const { useState, useMemo, useEffect } = React;
 
@@ -28,6 +29,7 @@ export default function Listini({ indici, catalogo, acquisto, setErr, ricarica }
   const daConfermare = catalogo.equivalenze.filter((e) => e.stato === "da_verificare").length;
   return (
     <React.Fragment>
+      <DalFoglio indici={indici} catalogo={catalogo} acquisto={acquisto} setErr={setErr} ricarica={ricarica} />
       <div className="mod-lub-segmenti" role="tablist">
         {SEZIONI.map(([id, nome]) => (
           <button key={id} type="button" role="tab" aria-selected={sezione === id} className={sezione === id ? "on" : ""} onClick={() => setSezione(id)}>
@@ -306,7 +308,7 @@ function ListiniCaricati({ indici, acquisto }) {
           ))}
         </tbody>
       </table>
-      <p className="mod-lub-nota">Il caricamento di listini nuovi (CSV o Excel) arriva più avanti; i listini cambiano solo i costi, mai i prezzi di vendita.</p>
+      <p className="mod-lub-nota">I listini cambiano solo i costi, mai i prezzi di vendita.</p>
     </div>
   );
 }

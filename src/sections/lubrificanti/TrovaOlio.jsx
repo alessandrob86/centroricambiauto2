@@ -3,7 +3,6 @@ import { Icon } from "../../components/Icon.jsx";
 import * as api from "./api.js";
 import { cerca } from "./dati.js";
 import { GRUPPI, gruppo, euro, numero, margine, venditaLitro, confezione } from "./calcolo.js";
-import Specifiche from "./Specifiche.jsx";
 
 const { useState, useMemo, useRef, useEffect } = React;
 
@@ -12,8 +11,8 @@ const { useState, useMemo, useRef, useEffect } = React;
    tabella dei marchi con il prezzo di vendita di ogni formato. Chi comanda può
    accendere costo e margine (i costi glieli manda solo il database). */
 
-export default function TrovaOlio({ indici, puoGestire, setErr, apriNellOrdine, ricarica }) {
-  const [q, setQ] = useState("");
+export default function TrovaOlio({ indici, puoGestire, setErr, apriNellOrdine, ricarica, ricercaIniziale = "" }) {
+  const [q, setQ] = useState(ricercaIniziale);
   const [famigliaElenco, setFamigliaElenco] = useState("");
   const [scelto, setScelto] = useState(0);
   const [conCosti, setConCosti] = useState(false);
@@ -183,7 +182,7 @@ function Famiglia({ r, indici, puoGestire, conCosti, onSegnala, apriNellOrdine }
         )}
         {conCosti && <span>Margine sul prezzo di vendita: in rosso sotto il 25%.</span>}
         {righe.some((x) => indici.marchi.get(x.olio.marchio_id)?.casa) && (
-          <span>{indici.casaCollegata ? "I prezzi L2F provengono dal Foglio MASTER e si modificano solo lì." : "I prezzi del nostro marchio arrivano dal catalogo del sito (collegamento non ancora attivo)."}</span>
+          <span>{indici.casaCollegata ? "I prezzi L2F provengono dal foglio «Listini L2F e acquisti» e si modificano solo lì." : "I prezzi del nostro marchio arrivano dal catalogo del sito (collegamento non ancora attivo)."}</span>
         )}
       </div>
     </React.Fragment>
@@ -206,7 +205,6 @@ function Riga({ x, indici, colonne, conCosti, puoGestire, cercato, onSegnala, ap
         <span className="mod-lub-marchio-nome">{marchio?.nome}{marchio?.casa ? " · nostro marchio" : ""}</span>
         <span className="mod-lub-piccolo">{x.olio.nome}</span>
         {verifica && <span className="mod-lub-bollo giallo">da verificare</span>}
-        <Specifiche olio={x.olio} />
       </th>
       {colonne.map((g) => {
         const fs = perGruppo.get(g.chiave) ?? [];

@@ -10,7 +10,7 @@ import {
   Save, Pencil, Plus, Minus, Trash2, ImagePlus, RefreshCw,
   AlertCircle, CheckCircle2, Lock, Building2, History, Download,
   ExternalLink, Search, Tag, Megaphone, Bell, Info, TriangleAlert, Paperclip,
-  Copy, Link2, Link2Off,
+  Copy, Link2, Link2Off, Lightbulb,
 } from "lucide-react";
 
 /* Lucide icons keyed by the kebab-case names used across the kit. */
@@ -80,6 +80,7 @@ const ICONS = {
   info: Info,
   "triangle-alert": TriangleAlert,
   paperclip: Paperclip,
+  lightbulb: Lightbulb,
 };
 
 export function Icon({ name, size = 18, color = "currentColor", strokeWidth = 2 }) {

@@ -8,9 +8,9 @@ import { Icon } from "./Icon.jsx";
    indirizzo che prima o poi ne diventa due diversi. */
 export const B2B_URL = "https://centroricambiautosrl.blusys.it/";
 
-export function Container({ children, style = {} }) {
+export function Container({ children, style = {}, className }) {
   return (
-    <div style={{ maxWidth: "var(--container-max)", margin: "0 auto", padding: "0 var(--space-5)", ...style }}>
+    <div className={className} style={{ maxWidth: "var(--container-max)", margin: "0 auto", padding: "0 var(--space-5)", ...style }}>
       {children}
     </div>
   );
