@@ -3,7 +3,7 @@ import L from "leaflet";
 import { Logo, craMark } from "../components/ds/Logo.jsx";
 import { Button } from "../components/ds/Button.jsx";
 import { Icon } from "../components/Icon.jsx";
-import { Container, Eyebrow, Reveal, B2B_URL } from "../components/shared.jsx";
+import { Container, B2B_URL } from "../components/shared.jsx";
 
 /* Le 5 sedi attive (Via Stadera, Milano — chiusa: trasferita a Rozzano).
    Coordinate e link Google Maps ufficiali forniti dall'azienda. */
@@ -141,92 +141,44 @@ export function Locations() {
   };
 
   return (
-    <section id="sedi" style={{ background: "var(--surface-subtle)", padding: "var(--space-11) 0", borderTop: "1px solid var(--border-subtle)" }}>
-      <Container>
-        <Reveal>
-          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: "var(--space-4)", marginBottom: "var(--space-7)" }}>
-            <div style={{ maxWidth: "560px" }}>
-              <Eyebrow>Dove siamo</Eyebrow>
-              <h2 className="cra-h1" style={{ margin: 0 }}>5 sedi al tuo fianco</h2>
-              <p className="cra-lead" style={{ marginTop: "var(--space-3)", marginBottom: 0 }}>
-                Dalla Lombardia alla Campania: seleziona una sede sulla mappa.
-              </p>
-            </div>
-            <Button variant="secondary" size="sm" style={{ minHeight: "44px" }} onClick={reset}>Vedi tutte</Button>
-          </div>
-        </Reveal>
-        <Reveal delay={120}>
-          <div className="locations-grid" style={{ display: "grid", gap: "var(--space-5)", alignItems: "stretch" }}>
-            {/* sede selector */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-              {SEDI.map((s) => {
-                const on = active === s.id;
-                return (
-                  <div key={s.id}
-                    style={{
-                    padding: "var(--space-3) var(--space-4)",
-                    background: on ? "var(--surface-dark)" : "var(--surface-card)",
-                    border: "1px solid " + (on ? "var(--surface-dark)" : "var(--border-subtle)"),
-                    boxShadow: on ? "inset 3px 0 0 var(--cra-gold)" : "none",
-                    borderRadius: "var(--radius-sm)",
-                    transition: "background var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard)",
-                    display: "flex", flexDirection: "column", gap: "2px", flex: 1, justifyContent: "center",
-                  }}
-                  onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = "var(--char-100)"; }}
-                  onMouseLeave={(e) => { if (!on) e.currentTarget.style.background = "var(--surface-card)"; }}>
-                    {/* l'area cliccabile è un vero <button>: niente link annidati dentro un role=button */}
-                    <button onClick={() => select(s)} aria-expanded={on}
-                      style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left", padding: 0, display: "flex", flexDirection: "column", gap: "2px", width: "100%" }}>
-                      <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", width: "100%" }}>
-                        <span style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-extrabold)", fontSize: "var(--fs-sm)", textTransform: "uppercase", letterSpacing: "var(--ls-caps)", color: on ? "var(--cra-white)" : "var(--text-strong)" }}>
-                          {s.name}
-                        </span>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                          {s.badge && (
-                            <span style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-2xs)", letterSpacing: "0.1em", textTransform: "uppercase", background: "var(--cra-gold)", color: "var(--char-900)", padding: "3px 8px", borderRadius: "999px" }}>{s.badge}</span>
-                          )}
-                        </span>
-                      </span>
-                      <span style={{ fontFamily: "var(--font-body)", fontSize: "var(--fs-xs)", color: on ? "var(--char-300)" : "var(--text-muted)" }}>
-                        {s.region} · {s.addr}
-                      </span>
-                    </button>
-                    {on && (
-                      <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid var(--char-700)", display: "grid", gap: "5px" }}>
-                        {ORARI[s.id].map(([giorno, ore]) => (
-                          <div key={giorno} style={{ display: "flex", justifyContent: "space-between", gap: "12px", alignItems: "baseline" }}>
-                            <span style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-2xs)", letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--cra-gold)" }}>{giorno}</span>
-                            <span style={{ fontFamily: "var(--font-body)", fontSize: "var(--fs-xs)", color: ore === "Chiuso" ? "var(--red-300)" : "var(--char-200)", fontWeight: "var(--fw-semibold)" }}>{ore}</span>
-                          </div>
-                        ))}
-                        <div style={{ marginTop: "6px", paddingTop: "8px", borderTop: "1px solid var(--char-700)", display: "flex", flexDirection: "column", gap: "6px" }}>
-                          {(CONTATTI[s.id] || []).map((c) => (
-                            <a key={c.value} href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                              style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", textDecoration: "none", minHeight: "44px" }}>
-                              <Icon name={c.icon} size={15} color="var(--cra-gold)" />
-                              <span style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-2xs)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--char-400)" }}>{c.label}</span>
-                              <span style={{ fontFamily: "var(--font-body)", fontSize: "var(--fs-sm)", fontWeight: "var(--fw-semibold)", color: "var(--cra-white)", whiteSpace: "nowrap" }}>{c.value}</span>
-                            </a>
-                          ))}
-                          <a href={s.gmaps} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                            style={{ alignSelf: "flex-start", marginTop: "4px", display: "inline-flex", alignItems: "center", minHeight: "44px", fontFamily: "var(--font-brand)", fontWeight: "var(--fw-extrabold)", fontSize: "var(--fs-2xs)", letterSpacing: "0.08em", textTransform: "uppercase", textDecoration: "none", color: "var(--cra-white)", background: "var(--cra-red)", padding: "10px 16px", borderRadius: "var(--radius-sm)", whiteSpace: "nowrap" }}>
-                            Apri in Google Maps ↗
-                          </a>
-                        </div>
-                      </div>
-                    )}
+    <section id="sedi" data-filo="" className="hm-sedi">
+      <div className="hm-sedi-testo">
+        <h2 className="hm-h">5 sedi al tuo fianco</h2>
+        <p className="hm-lead">
+          Dalla Lombardia alla Campania, con spedizioni puntuali e risposte in meno di 10 minuti. Scegli una sede per vederla sulla mappa.
+        </p>
+        <div style={{ marginTop: "var(--space-7)" }}>
+          {SEDI.map((s) => {
+            const on = active === s.id;
+            return (
+              <div key={s.id} className={"hm-sede" + (on ? " aperta" : "")}>
+                <button type="button" onClick={() => (on ? reset() : select(s))} aria-expanded={on}>
+                  <span className="hm-sede-nome">{s.name}{s.badge && <i>{s.badge}</i>}</span>
+                  <span className="hm-sede-via">{s.addr}</span>
+                  <span className="hm-sede-segno"><Icon name="chevron-down" size={24} /></span>
+                </button>
+                {on && (
+                  <div className="hm-sede-piu">
+                    <dl>{ORARI[s.id].map(([giorno, ore]) => <React.Fragment key={giorno}><dt>{giorno}</dt><dd>{ore}</dd></React.Fragment>)}</dl>
+                    <div className="hm-sede-tel">
+                      {(CONTATTI[s.id] || []).map((c) => (
+                        <a key={c.value} href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
+                          <Icon name={c.icon} size={18} color="var(--cra-red)" />{c.label}<b>{c.value}</b>
+                        </a>
+                      ))}
+                      <a className="hm-tasto rosso" href={s.gmaps} target="_blank" rel="noopener noreferrer">Apri in Google Maps <Icon name="external-link" size={15} /></a>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-            {/* map — zIndex:0 creates a stacking context that caps Leaflet's
-                internal z-indexes (400–800) so it never covers the sticky header */}
-            <div className="locations-map" style={{ position: "relative", zIndex: 0, isolation: "isolate", borderRadius: "var(--radius-md)", overflow: "hidden", border: "1px solid var(--border-subtle)", boxShadow: "var(--shadow-md)", minHeight: "460px" }}>
-              <div ref={mapRef} style={{ position: "absolute", inset: 0 }} />
-            </div>
-          </div>
-        </Reveal>
-      </Container>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <Button variant="secondary" size="sm" style={{ minHeight: "44px", marginTop: "var(--space-5)" }} onClick={reset}>Vedi tutte sulla mappa</Button>
+      </div>
+      {/* lo zIndex 0 della cornice tiene i livelli interni di Leaflet (400–800)
+          sotto l'intestazione */}
+      <div className="hm-sedi-mappa"><div><div ref={mapRef} className="cra-mappa" /></div></div>
     </section>
   );
 }
@@ -260,9 +212,9 @@ export function Footer({ onNavigate }) {
       <Container>
         <div className="footer-grid" style={{ display: "grid", gap: "var(--space-7)", paddingBottom: "var(--space-9)" }}>
           <div>
-            <Logo variant="horizontal" onDark height={48} />
+            <Logo variant="orizzontale" fondo="scuro" height={124} style={{ maxWidth: "100%", objectFit: "contain", objectPosition: "left" }} />
             <p className="cra-body" style={{ color: "var(--char-400)", marginTop: "var(--space-4)", maxWidth: "32ch" }}>
-              Da oltre 30 anni al tuo fianco. Il vero specialista dei ricambi per auto e moto.
+              Dal 1992 al tuo fianco. Il vero specialista dei ricambi per auto e moto.
             </p>
             <div style={{ marginTop: "var(--space-4)", display: "flex", gap: "10px" }}>
               {[

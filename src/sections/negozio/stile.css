@@ -1,0 +1,335 @@
+/* Negozio online, area interna: prodotti e prezzi, tabella, foglio e
+   categorie. Prefisso `ng-`, solo colori e caratteri del sito. Stessa forma
+   di Clienti: elenco a sinistra, scheda a destra; sul telefono una cosa per volta. */
+
+.ng { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.ng-elenco, .ng-scheda, .ng-foglio, .ng-tabella { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.ng-foglio { max-width: 920px; gap: 16px; }
+
+:is(.ng, .ng-foglio, .ng-tabella) .adm-btn { text-transform: none; letter-spacing: 0; font-size: 15px; min-height: 44px; }
+:is(.ng, .ng-foglio, .ng-tabella) .adm-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ng-nascosto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── elenco ───────────────────────────────────────────────────────────── */
+.ng-cima { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ng-nuovo { justify-content: center; }
+.ng-stato-foglio { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text-muted); font-size: 14px; line-height: 1.35; }
+.ng-stato-foglio > span:first-child { flex: none; display: inline-flex; }
+.ng-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer;
+  color: var(--cra-red); font: inherit; font-weight: var(--fw-bold, 700); text-decoration: underline; text-underline-offset: 3px;
+}
+.ng-link:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
+
+.ng-cerca { position: relative; margin: 0; }
+.ng-cerca > span { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.ng-cerca input {
+  width: 100%; min-height: 56px; padding: 8px 14px 8px 48px; border: 2px solid var(--text-strong); border-radius: 6px;
+  background: var(--surface-card); color: var(--text-strong); font: inherit; font-size: 18px;
+}
+.ng-cerca input:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
+.ng-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ng-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px; border: 2px solid var(--border-strong); border-radius: 999px;
+  background: var(--surface-card); color: var(--text-strong); font: inherit; font-size: 15px; font-weight: var(--fw-semibold, 600); cursor: pointer;
+}
+.ng-chip span { font-size: 13px; opacity: .75; }
+.ng-chip:hover { border-color: var(--text-strong); }
+.ng-chip.on { background: var(--text-strong); border-color: var(--text-strong); color: var(--surface-card); }
+.ng-chip:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 2px; }
+.ng-reparto { display: flex; align-items: center; gap: 10px; }
+.ng-reparto > span { flex: none; font-size: 15px; font-weight: var(--fw-semibold, 600); }
+.ng-reparto select { flex: 1; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border-strong); background: var(--surface-card); font: inherit; font-size: 16px; }
+
+.ng-righe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.ng-righe > li + li { border-top: 1px solid var(--border-subtle); }
+.ng-riga {
+  width: 100%; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 12px 10px 10px; border: 0; border-left: 4px solid transparent;
+  background: none; color: var(--text-strong); font: inherit; text-align: left; cursor: pointer;
+}
+.ng-riga:hover { background: var(--surface-subtle, #f2f1ed); }
+.ng-riga:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: -3px; }
+.ng-riga.on { border-left-color: var(--cra-red); background: var(--surface-subtle, #f2f1ed); }
+.ng-riga > img { flex: none; width: 52px; height: 52px; object-fit: contain; background: #fff; border: 1px solid var(--border-subtle); }
+.ng-riga-chi { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.ng-riga-chi b { font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.ng-riga-chi > span:not(.ng-segni) { color: var(--text-muted); font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.ng-segni { display: flex; flex-wrap: wrap; gap: 4px; }
+.ng-segno {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface-subtle, #f2f1ed); border: 1px solid var(--border-subtle);
+  color: var(--text-strong); font-style: normal; font-size: 13px; font-weight: var(--fw-semibold, 600); line-height: 1.35;
+}
+.ng-segno.oro { background: var(--gold-100, #fff4d6); border-color: var(--cra-gold); }
+.ng-segno.rosso { background: var(--red-50, #faf0ef); border-color: #f0cfce; color: #8f2322; }
+.ng-segno.grigio { color: var(--text-muted); }
+.ng-riga-prezzo { flex: none; display: grid; justify-items: end; gap: 2px; text-align: right; }
+.ng-riga-prezzo b { font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ng-riga-prezzo span { color: var(--text-muted); font-size: 13px; white-space: nowrap; }
+.ng-riga-freccia { flex: none; display: inline-flex; color: var(--text-muted); }
+.ng-piede { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; color: var(--text-muted); font-size: 14px; }
+
+.ng-vuoto { margin: 0; padding: 18px 14px; border: 1px dashed var(--border-strong); color: var(--text-muted); font-size: 16px; line-height: 1.45; }
+.ng-vuoto p { margin: 0; }
+.ng-vuoto .adm-btn { margin-top: 12px; }
+.ng-niente { display: grid; place-items: center; align-content: center; gap: 10px; min-height: 320px; padding: 24px; border: 1px dashed var(--border-strong); color: var(--text-muted); text-align: center; }
+.ng-niente p { margin: 0; max-width: 36ch; font-size: 16px; line-height: 1.45; }
+.ng-detto { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid #cfe6d6; background: #eef6f0; color: #1f6b41; font-size: 15px; line-height: 1.4; }
+.ng-detto > span:first-child { flex: none; margin-top: 2px; }
+
+/* ── scheda ───────────────────────────────────────────────────────────── */
+.ng-indietro {
+  justify-self: start; display: none; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px;
+}
+.ng-testa {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 18px; border: 1px solid var(--border-subtle); border-top: 4px solid var(--cra-red);
+  background: var(--surface-card);
+}
+.ng-testa > img { flex: none; width: 72px; height: 72px; object-fit: contain; background: #fff; border: 1px solid var(--border-subtle); }
+.ng-testa > div { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; }
+.ng-nome { margin: 0; font-family: var(--font-brand); font-weight: var(--fw-extrabold, 800); font-size: clamp(20px, 2.4vw, 26px); line-height: 1.15; overflow-wrap: anywhere; color: var(--text-strong); }
+.ng-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-muted); font-size: 15px; }
+.ng-meta > span:first-child { font-variant-numeric: tabular-nums; color: var(--text-strong); font-weight: var(--fw-semibold, 600); }
+.ng-vedi { flex: none; }
+
+.ng-blocco {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; border: 1px solid var(--border-subtle); background: var(--surface-card); min-width: 0;
+}
+.ng-blocco-titolo { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 18px; line-height: 1.25; color: var(--text-strong); }
+.ng-blocco-titolo.grande { font-size: 20px; }
+.ng-blocco-titolo > span:first-child { color: var(--cra-red); display: inline-flex; }
+.ng-piano { color: var(--text-muted); font-family: var(--font-body); font-weight: 400; font-size: 14px; }
+details.ng-blocco > summary { cursor: pointer; list-style: none; min-height: 44px; }
+details.ng-blocco > summary::-webkit-details-marker { display: none; }
+details.ng-blocco > summary::after { content: "Apri"; margin-left: auto; color: var(--cra-red); font-family: var(--font-body); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+details.ng-blocco[open] > summary::after { content: "Chiudi"; }
+details.ng-blocco > summary:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 4px; }
+.ng-sotto { margin: 8px 0 0; font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; color: var(--text-strong); }
+.ng-conta {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px;
+  background: var(--cra-gold); color: var(--text-on-gold, #1b201f); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 14px; line-height: 1;
+}
+.ng-conta.rosso { background: var(--cra-red); color: #fff; }
+.ng-aiuto { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.ng-nota { margin: 0; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--border-subtle); background: var(--surface-subtle, #f2f1ed); color: var(--text-strong); font-size: 15px; line-height: 1.45; }
+.ng-nota > span:first-child { flex: none; margin-top: 2px; }
+.ng-nota .ng-link { min-height: 0; padding: 0; display: inline; }
+.ng-nota.giallo { border-color: var(--cra-gold); background: var(--gold-100, #fff4d6); }
+.ng-nota.rosso { border-color: #f0cfce; background: var(--red-50, #faf0ef); color: #8f2322; }
+.ng-nota ul { margin: 4px 0 0; padding-left: 18px; }
+.ng-rosso { color: #8f2322; }
+.ng-grigio { color: var(--text-muted); }
+.ng-tasti { display: flex; flex-wrap: wrap; gap: 8px; }
+.ng-elimina { color: #8f2322; border-color: #e2b4b3; }
+
+/* prezzi: una riga per formato, una casella per colonna */
+.ng-prezzi { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ng-prezzi-riga { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--border-subtle); }
+.ng-prezzi-riga:first-child { border-top: 0; padding-top: 0; }
+.ng-prezzi-chi { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.ng-prezzi-chi b { font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; }
+.ng-prezzi-chi span { color: var(--text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ng-caselle { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ng-casella { display: grid; gap: 4px; min-width: 0; }
+.ng-casella > span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: var(--fw-semibold, 600); color: var(--text-strong); overflow-wrap: anywhere; }
+.ng-casella > span i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.ng-casella input, .ng-casella output {
+  display: block; width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--border-strong); border-radius: 4px; background: var(--surface-card);
+  font: inherit; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-strong);
+}
+.ng-casella output { border-style: dashed; border-color: var(--border-subtle); background: var(--surface-subtle, #f2f1ed); line-height: 28px; }
+.ng-casella output em { color: var(--text-muted); font-style: normal; font-size: 15px; }
+.ng-casella input:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
+.ng-casella.cambiata input { border-color: var(--cra-gold); background: var(--gold-100, #fff4d6); }
+.ng-casella.errore input { border-color: var(--cra-red); background: var(--red-50, #faf0ef); }
+
+/* interruttori: acceso / spento, si capisce da soli */
+.ng-interruttori { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ng-int { position: relative; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 0; cursor: pointer; }
+.ng-int input { position: absolute; opacity: 0; width: 52px; height: 32px; margin: 0; cursor: pointer; }
+.ng-int-segno { flex: none; position: relative; width: 52px; height: 32px; border-radius: 999px; background: var(--border-strong); transition: background .15s; }
+.ng-int-segno::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s; }
+.ng-int input:checked + .ng-int-segno { background: #2f8a55; }
+.ng-int input:checked + .ng-int-segno::after { transform: translateX(20px); }
+.ng-int input:focus-visible + .ng-int-segno { outline: 3px solid var(--cra-gold); outline-offset: 2px; }
+.ng-int-testo { display: grid; gap: 2px; min-width: 0; }
+.ng-int-testo b { font-size: 16px; color: var(--text-strong); }
+.ng-int-testo span { color: var(--text-muted); font-size: 14px; line-height: 1.35; }
+.ng-int.spento { cursor: not-allowed; }
+.ng-int.spento .ng-int-segno, .ng-int.spento b { opacity: .5; }
+
+/* campi */
+.ng-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; align-items: start; }
+.ng-campo { display: grid; gap: 4px; min-width: 0; }
+.ng-campo.largo { grid-column: 1 / -1; }
+.ng-campo > span { font-size: 15px; font-weight: var(--fw-semibold, 600); color: var(--text-strong); }
+.ng-campo small { color: var(--text-muted); font-size: 14px; line-height: 1.35; }
+.ng-campo small.ng-attento { color: #8a5a00; font-weight: 600; }
+.ng-campo :is(input:not([type="color"]), select, textarea) {
+  width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--border-strong); border-radius: 4px; background: var(--surface-card);
+  font: inherit; font-size: 16px; color: var(--text-strong);
+}
+.ng-campo textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+.ng-campo input[readonly] { background: var(--surface-subtle, #f2f1ed); border-style: dashed; color: var(--text-muted); }
+.ng-campo input[type="color"] { width: 72px; height: 48px; padding: 2px; border: 2px solid var(--border-strong); background: var(--surface-card); cursor: pointer; }
+.ng-campo :is(input, select, textarea):focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
+
+/* reparto */
+.ng-rep { display: grid; gap: 8px; min-width: 0; }
+.ng-rep-scelto {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px;
+  border: 2px solid var(--border-strong); border-radius: 4px; background: var(--surface-card); color: var(--text-strong); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.ng-rep-scelto > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ng-rep-scelto:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
+.ng-rep-pannello { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--text-strong); border-radius: 4px; background: var(--surface-card); }
+.ng-rep-pannello input { width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--border-strong); border-radius: 4px; font: inherit; font-size: 16px; }
+.ng-rep-pannello ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--border-subtle); }
+.ng-rep-pannello li + li { border-top: 1px solid var(--border-subtle); }
+.ng-rep-pannello li.ng-aiuto { padding: 12px; }
+.ng-rep-voce {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0;
+  background: none; color: var(--text-strong); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.ng-rep-voce:hover { background: var(--surface-subtle, #f2f1ed); }
+.ng-rep-voce.on { background: var(--text-strong); color: var(--surface-card); }
+.ng-rep-voce.su { justify-content: flex-start; color: var(--cra-red); font-weight: var(--fw-bold, 700); }
+.ng-rep-voce:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: -3px; }
+.ng-rep-quanti { display: inline-flex; align-items: center; gap: 2px; color: var(--text-muted); font-size: 14px; }
+
+/* foto e PDF */
+.ng-foto { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.ng-foto > img { width: 120px; height: 120px; object-fit: contain; background: #fff; border: 1px solid var(--border-subtle); }
+.ng-pdf { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ng-pdf > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--border-subtle); }
+.ng-pdf-chi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 15px; min-width: 0; }
+.ng-pdf-chi > span:first-child { color: var(--cra-red); display: inline-flex; }
+.ng-pdf-chi a { color: var(--cra-red); font-weight: var(--fw-bold, 700); }
+.ng-pdf-chi em { color: var(--text-muted); font-style: normal; }
+label.adm-btn { cursor: pointer; }
+
+/* vetrina */
+.ng-offerta { margin: 0; padding: 12px 14px 14px; border: 1px solid var(--border-subtle); display: grid; gap: 12px; min-width: 0; }
+.ng-offerta legend { padding: 0 6px; font-weight: var(--fw-bold, 700); font-size: 16px; }
+.ng-offerta legend em { color: var(--text-muted); font-style: normal; font-weight: 400; }
+.ng-togli-offerta { justify-self: start; }
+
+/* caratteristiche */
+.ng-attr { display: grid; gap: 8px; }
+.ng-attr-riga { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
+.ng-attr-riga input { min-width: 0; min-height: 48px; padding: 8px 12px; border: 2px solid var(--border-strong); border-radius: 4px; font: inherit; font-size: 16px; }
+.ng-attr > .adm-btn { justify-self: start; }
+.ng-pericolo { border-color: #f0cfce; }
+.ng-pericolo > .adm-btn { justify-self: start; }
+
+/* salva: sempre a portata di dito, in fondo allo schermo */
+.ng-salva {
+  position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 12px 16px; background: var(--surface-card); border: 1px solid var(--border-strong); box-shadow: 0 -6px 18px rgba(27, 32, 31, .12);
+}
+.ng-salva.sporco { border-top: 4px solid var(--cra-gold); }
+.ng-salva-detto { margin: 0; flex: 1 1 220px; display: flex; align-items: flex-start; gap: 8px; color: var(--text-muted); font-size: 15px; line-height: 1.4; }
+.ng-salva.sporco .ng-salva-detto { color: var(--text-strong); font-weight: var(--fw-semibold, 600); }
+.ng-salva-detto.male { color: #8f2322; font-weight: var(--fw-semibold, 600); }
+.ng-salva-detto > span:first-child { flex: none; margin-top: 1px; }
+
+/* ── tabella di tutti i prezzi (solo computer) ────────────────────────── */
+.ng-tabella-cima { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ng-tabella-cima p { margin: 0; color: var(--text-muted); font-size: 15px; }
+.ng-tabella-filtri { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: 10px 16px; align-items: center; }
+.ng-tabella-filtri .ng-reparto { grid-column: 1 / -1; max-width: 420px; }
+.ng-tabella-scorri { overflow: auto; max-height: calc(100vh - 220px); border: 1px solid var(--border-subtle); background: var(--surface-card); }
+.ng-tabella table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+.ng-tabella thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--text-strong); color: var(--surface-card); text-align: right; padding: 10px 12px; vertical-align: bottom; white-space: nowrap;
+}
+.ng-tabella thead th:first-child { text-align: left; left: 0; z-index: 3; }
+.ng-tabella thead small { display: block; font-weight: 400; opacity: .75; font-size: 13px; }
+.ng-col { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-brand); font-weight: var(--fw-bold); }
+.ng-col i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .6); }
+.ng-tabella tbody th { position: sticky; left: 0; z-index: 1; background: var(--surface-card); text-align: left; font-weight: 400; padding: 0 12px; min-width: 260px; max-width: 360px; border-right: 1px solid var(--border-subtle); }
+.ng-tabella tbody td { padding: 8px 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ng-tabella tbody tr.primo > * { border-top: 1px solid var(--border-strong); }
+.ng-tabella tbody tr:hover > * { background: var(--surface-subtle, #f2f1ed); }
+.ng-tabella-nome { display: grid; gap: 2px; width: 100%; padding: 8px 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: var(--text-strong); }
+.ng-tabella-nome b { font-family: var(--font-brand); font-weight: var(--fw-bold); color: var(--cra-red); text-decoration: underline; text-underline-offset: 3px; }
+.ng-tabella-nome span { color: var(--text-muted); font-size: 13px; }
+.ng-tabella-nome:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: -3px; }
+.ng-tabella-formato { display: block; padding: 6px 0 6px 14px; }
+.ng-tabella-formato small { color: var(--text-muted); margin-left: 6px; }
+.ng-uguale { color: var(--text-muted); font-size: 13px; }
+
+/* ── foglio e categorie ───────────────────────────────────────────────── */
+.ng-aggiorna { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ng-grosso { min-height: 56px !important; padding-inline: 22px; font-size: 17px !important; }
+.ng-esito { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid #cfe6d6; background: #eef6f0; font-size: 15px; line-height: 1.45; }
+.ng-esito p { margin: 0; }
+.ng-esito p:first-child { display: flex; align-items: flex-start; gap: 6px; color: #1f6b41; }
+.ng-mancanti { border: 1px solid var(--border-subtle); }
+.ng-mancanti > summary { display: grid; gap: 2px; padding: 12px 14px; cursor: pointer; min-height: 44px; }
+.ng-mancanti > summary b { font-size: 16px; }
+.ng-mancanti > summary span { color: var(--text-muted); font-size: 14px; }
+.ng-mancanti > summary:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: -3px; }
+.ng-mancanti ul { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; border-top: 1px solid var(--border-subtle); }
+.ng-mancanti li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; }
+.ng-mancanti li + li { border-top: 1px solid var(--border-subtle); }
+.ng-mancante-chi { flex: 1 1 220px; display: grid; gap: 2px; min-width: 0; }
+.ng-mancante-chi b { font-variant-numeric: tabular-nums; }
+.ng-mancante-chi span { color: var(--text-muted); font-size: 14px; overflow-wrap: anywhere; }
+
+.ng-categorie { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ng-categorie > li { border: 1px solid var(--border-subtle); }
+.ng-categorie > li.aperta { border-color: var(--text-strong); }
+.ng-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; }
+.ng-cat-colore { flex: none; width: 16px; height: 16px; border-radius: 50%; align-self: flex-start; margin-top: 4px; }
+.ng-cat-chi { flex: 1 1 220px; display: grid; gap: 2px; min-width: 0; }
+.ng-cat-chi b { font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 17px; }
+.ng-cat-chi b + .ng-segno { justify-self: start; }
+.ng-cat-chi > span { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.ng-cat-modulo { display: grid; gap: 12px; padding: 0 14px 14px; }
+.ng-cat-nuova { border: 1px solid var(--text-strong); padding-top: 14px; }
+.ng-campo.stretto { max-width: 140px; }
+.ng-foglio > .ng-blocco > .adm-btn { justify-self: start; }
+
+.ng-esperti .adm-form, .ng-esperti .adm-row { margin: 0; }
+.ng-contenitori { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ng-contenitori > li { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border-subtle); }
+.ng-nuovo-contenitore { align-items: end; }
+
+/* Sul computer l'elenco resta fermo accanto alla scheda e scorre per conto suo. */
+@media (min-width: 1025px) {
+  .ng.con-scheda .ng-elenco { position: sticky; top: calc(var(--header-total) + 12px); max-height: calc(100vh - var(--header-total) - 28px); overflow-y: auto; padding: 2px 6px 2px 2px; scrollbar-width: thin; }
+}
+
+/* Telefono e tablet: una cosa per volta. */
+@media (max-width: 1024px) {
+  .ng { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ng.con-scheda .ng-elenco, .ng-niente { display: none; }
+  .ng-indietro { display: inline-flex; }
+}
+@media (max-width: 760px) {
+  .ng-blocco, .ng-testa { padding: 14px; }
+  .ng-testa > img { width: 56px; height: 56px; }
+  .ng-vedi { width: 100%; justify-content: center; }
+  .ng-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding-inline: 14px; }
+  .ng-chip { flex: none; }
+  .ng-riga { gap: 10px; padding-right: 8px; }
+  .ng-riga > img { width: 44px; height: 44px; }
+  .ng-riga-freccia { display: none; }
+  .ng-caselle { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ng-campi { grid-template-columns: minmax(0, 1fr); }
+  .ng-campo.stretto { max-width: none; }
+  /* sopra la barra in basso del telefono */
+  .ng-salva { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); margin-inline: -14px; padding: 10px 14px; border-inline: 0; }
+  .ng-salva .ng-tasti { width: 100%; }
+  .ng-salva .ng-tasti .adm-btn { flex: 1 1 auto; justify-content: center; }
+  .ng-tasti .adm-btn { flex: 1 1 auto; justify-content: center; }
+  .ng-blocco > .adm-btn, .ng-foglio > .ng-blocco > .adm-btn, .ng-aggiorna .adm-btn, .ng-togli-offerta, .ng-pericolo > .adm-btn, .ng-attr > .adm-btn { width: 100%; justify-content: center; }
+  .ng-attr-riga { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px; }
+  .ng-attr-riga .adm-btn { padding-inline: 0; justify-content: center; }
+  .ng-mancanti li .adm-btn, .ng-cat .adm-btn { flex: 1 1 100%; justify-content: center; }
+}
+@media (max-width: 370px) {
+  .ng-caselle { grid-template-columns: minmax(0, 1fr); }
+  .ng-riga-prezzo span { display: none; }
+}

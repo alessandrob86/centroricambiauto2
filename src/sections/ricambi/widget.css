@@ -10,7 +10,7 @@
 .ric-widget-campo:focus-visible, .ric-widget button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
 .ric-widget-attacchi { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; }
-@media (max-width: 760px) { .ric-widget-attacchi.sei { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 420px) { .ric-widget-attacchi.sei { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ric-widget-attacco {
   min-height: 44px; padding: 4px 2px; border: 2px solid var(--text-strong); border-radius: 6px; background: var(--surface-card);
   color: var(--text-strong); cursor: pointer; font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 16px;
@@ -46,3 +46,79 @@
   justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 0; border: 0; background: none; cursor: pointer;
   color: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 15px; text-align: left;
 }
+
+/* ── la versione grande: due colonne, quando c'è posto ────────────────────
+   Conta lo spazio vero del riquadro, non la sua misura nominale: un «2x1» sul
+   telefono è largo quanto un «1x1» e va in colonna. */
+.ric-widget { container-type: inline-size; }
+.ric-w-due { display: grid; gap: 12px; }
+.ric-w-colonna { display: grid; gap: 10px; align-content: start; min-width: 0; }
+@container (min-width: 640px) {
+  .ric-w-due { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+  /* la colonna di sinistra è stretta: sei attacchi su due righe */
+  .ric-w-due .ric-widget-attacchi.sei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.ric-w-attacchi { display: grid; gap: 6px; }
+.ric-w-altri {
+  width: 100%; min-height: 44px; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card);
+  color: var(--text-strong); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px;
+}
+.ric-w-altri.on { border: 2px solid var(--text-strong); background: var(--text-strong); color: var(--surface-card); }
+
+/* la carta d'identità dell'attacco */
+.ric-w-carta { display: flex; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 6px; background: var(--surface-subtle); }
+.ric-w-carta > b { flex: none; font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 30px; line-height: 1; color: var(--text-strong); }
+.ric-w-carta > p { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-muted); }
+.ric-w-carta dl { margin: 0; display: grid; gap: 3px; min-width: 0; }
+.ric-w-carta dl > div { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.ric-w-carta dt { font-size: 12px; color: var(--text-muted); }
+.ric-w-carta dd { margin: 0; font-size: 14px; line-height: 1.3; font-weight: var(--fw-semibold, 600); color: var(--text-strong); overflow-wrap: anywhere; }
+
+/* righe: a sinistra cosa è (si tocca per aprirlo), a destra il codice */
+.ric-w-righe { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ric-w-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 6px 6px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card); }
+.ric-w-riga:hover { border-color: var(--text-strong); }
+.ric-w-apri { flex: 1 1 160px; min-width: 0; min-height: 44px; display: grid; gap: 3px; align-content: center; padding: 0; border: 0; background: none; color: var(--text-strong); text-align: left; cursor: pointer; font: inherit; }
+.ric-w-apri b { font-family: var(--font-brand); font-weight: var(--fw-extrabold); font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
+.ric-w-apri > span { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; color: var(--text-muted); }
+.ric-w-apri small { font-size: 12px; line-height: 1.3; color: var(--text-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ric-w-apri:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.ric-w-apri i { font-style: normal; }
+.ric-w-strada { font-weight: var(--fw-bold); }
+.ric-w-strada.si { color: var(--status-success); }
+.ric-w-strada.lista { color: #9a6400; }
+.ric-w-strada.no { color: var(--status-danger); }
+.ric-w-strada.boh { color: var(--text-muted); }
+.ric-w-luce { display: inline-flex; align-items: center; gap: 5px; }
+.ric-w-pallino { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+
+.ric-w-codice {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 4px;
+  background: var(--surface-card); color: var(--text-strong); cursor: pointer; font-family: ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 600;
+}
+.ric-w-codice span { overflow-wrap: anywhere; text-align: left; }
+.ric-w-codice > span:last-child { flex: none; color: var(--text-muted); }
+.ric-w-codice:hover { border-color: var(--text-strong); }
+.ric-w-codice.ok { border-color: var(--status-success); color: var(--status-success); }
+.ric-w-codice.ok > span:last-child { color: var(--status-success); }
+
+.ric-w-formati { display: flex; flex-wrap: wrap; gap: 6px; }
+.ric-w-formato { display: inline-flex; align-items: center; gap: 4px; }
+.ric-w-formato em { font-style: normal; font-size: 12px; font-weight: var(--fw-bold); color: var(--text-muted); }
+.ric-w-riga.alta .ric-w-formati { flex: 1 1 100%; }
+
+.ric-w-spiega { margin: 0; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 6px; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+
+/* il disegno della crociera (gli stessi tratti della pagina Ricambi) */
+.ric-w-disegno { margin: 0; display: grid; gap: 6px; padding: 10px; border-radius: 6px; background: var(--surface-subtle); }
+.ric-w-disegno figcaption { font-size: 13px; line-height: 1.35; color: var(--text-muted); }
+.ric-w-disegno .ric-disegno-pezzo { width: 100%; max-height: 190px; height: auto; display: block; }
+.ric-w-disegno .pezzo { fill: var(--char-300, #b7bfbb); stroke: var(--char-600, #59625e); stroke-width: 1.5; }
+.ric-w-disegno .rullo { fill: var(--char-200, #d9dedc); stroke: var(--char-600, #59625e); stroke-width: 1.5; }
+.ric-w-disegno .foro { fill: var(--surface-card, #fff); stroke: var(--char-600, #59625e); stroke-width: 1.2; }
+.ric-w-disegno .braccio { stroke: var(--char-500, #6b7470); stroke-width: 10; stroke-linecap: round; }
+.ric-w-disegno .dente { stroke: var(--char-600, #59625e); stroke-width: 1.4; }
+.ric-w-disegno .seeger { stroke: var(--char-700, #3f4744); stroke-width: 2; stroke-dasharray: 3 3; fill: none; }
+.ric-w-disegno .ric-quota path { stroke: var(--char-500, #6b7470); stroke-width: 1.4; fill: none; }
+.ric-w-disegno .ric-quota text { fill: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 13px; }

@@ -31,9 +31,8 @@ export const SEZIONI = [
     { pagina: "interno", codice: "statistiche", nome: "Statistiche" },
   ] },
   { codice: "negozio", nome: "Negozio online", icona: "store", voci: [
-    { pagina: "admin", codice: "prezzi", nome: "Prezzi", chi: "admin" },
-    { pagina: "admin", codice: "prodotti", nome: "Prodotti", chi: "admin" },
-    { pagina: "admin", codice: "impostazioni", nome: "Categorie e foglio listino", chi: "admin" },
+    { pagina: "admin", codice: "prodotti", nome: "Prodotti e prezzi", chi: "admin" },
+    { pagina: "admin", codice: "impostazioni", nome: "Foglio e categorie", chi: "admin" },
   ] },
   { codice: "squadra", nome: "Squadra", icona: "users", voci: [
     { pagina: "admin", codice: "personale", nome: "Persone e permessi", chi: "admin" },

@@ -26,6 +26,9 @@ import WidgetClienti from "./clienti/WidgetClienti.jsx";
 const Lubrificanti = React.lazy(() => import("./lubrificanti/index.jsx"));
 const Ricambi = React.lazy(() => import("./ricambi/index.jsx"));
 const Clienti = React.lazy(() => import("./clienti/index.jsx"));
+/* Gli ordini ai fornitori li usa solo chi è abilitato per nome: si scaricano solo quando si aprono. */
+const OrdiniFornitori = React.lazy(() => import("./ordini/index.jsx"));
+const WidgetOrdini = React.lazy(() => import("./ordini/WidgetOrdini.jsx"));
 
 const { useState, useEffect, useCallback, useMemo, useRef } = React;
 
@@ -551,6 +554,11 @@ function InternoInner({ onNavigate, tab: indirizzo }) {
                   <Ricambi {...comuni} fuoco={fuoco} />
                 </React.Suspense>
               )}
+              {tab === "ordini_fornitori" && (
+                <React.Suspense fallback={<p className="dip-vuoto">Caricamento…</p>}>
+                  <OrdiniFornitori {...comuni} fuoco={fuoco} />
+                </React.Suspense>
+              )}
           </div>
         </div>
 
@@ -969,6 +977,13 @@ function ContenutoRiquadro({ codice, dati, taglia, config, vaiA }) {
   if (codice === "r_lampade") return <WidgetLampade taglia={taglia} vaiA={vaiA} />;
   if (codice === "r_crociere") return <WidgetCrociere taglia={taglia} vaiA={vaiA} />;
   if (codice === "r_olio") return <WidgetOlio taglia={taglia} vaiA={vaiA} />;
+  if (codice === "r_ordini") {
+    return (
+      <React.Suspense fallback={<p className="dip-sub">Carico gli ordini…</p>}>
+        <WidgetOrdini taglia={taglia} vaiA={vaiA} />
+      </React.Suspense>
+    );
+  }
   if (codice === "r_annunci") {
     const d = densita(taglia, config);
     const righe = config?.solo === "nuovi"

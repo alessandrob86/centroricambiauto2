@@ -21,6 +21,12 @@ const { useState, useEffect, useCallback, useRef } = React;
 /* Finanza sta accanto a Manager, non in fondo: nell'elenco a tendina la
    posizione racconta il grado, e vederlo dopo «Dipendente» farebbe pensare
    a un ruolo minore. Fa esattamente le stesse cose di un manager. */
+/* Moduli che non si danno per ruolo ma solo a persone scelte una per una
+   (il database rifiuta le regole per ruolo su questi). Il riquadro va e viene
+   insieme alla sua pagina. */
+const SOLO_PER_PERSONA = { ordini_fornitori: ["ordini_fornitori", "r_ordini"] };
+const perPersona = (codice) => Object.values(SOLO_PER_PERSONA).some((l) => l.includes(codice));
+
 const RUOLI = {
   admin: "Amministratore", manager: "Manager", finanza: "Finanza",
   rappresentante: "Rappresentante", centralino: "Centralino", dipendente: "Dipendente",
@@ -114,6 +120,19 @@ export function Personale({ setErr }) {
       await api.setPermesso({ modulo, ruolo, abilitato: v === "" ? null : v === "si" });
       setPermessi(await api.getPermessi());
     } catch { setErr("Non riesco a salvare il permesso."); }
+  };
+
+  /* Accende o spegne un modulo «per persona» (pagina e riquadro insieme). */
+  const [personaInCorso, setPersonaInCorso] = useState(null);
+  const haModuloPersona = (modulo, id) => permessi.some((x) => x.modulo === modulo && x.dipendente_id === id && x.abilitato);
+  const cambiaPersona = async (modulo, id) => {
+    const acceso = haModuloPersona(modulo, id);
+    setPersonaInCorso(id);
+    try {
+      for (const m of SOLO_PER_PERSONA[modulo]) await api.setPermesso({ modulo: m, dipendenteId: id, abilitato: acceso ? null : true });
+      setPermessi(await api.getPermessi());
+    } catch { setErr("Non riesco a salvare il permesso."); }
+    finally { setPersonaInCorso(null); }
   };
 
   const piccolo = useSchermoPiccolo();
@@ -337,7 +356,7 @@ export function Personale({ setErr }) {
                 </select>
               </label>
               <div className="adm-perm-elenco">
-                {moduli.map((m) => {
+                {moduli.filter((m) => !perPersona(m.codice)).map((m) => {
                   const { scelto, acceso, gira } = permesso(m, ruoloVisto);
                   return (
                     <button key={m.codice} type="button" className={`adm-perm-voce ${acceso ? "si" : "no"}`} onClick={gira}>
@@ -364,7 +383,7 @@ export function Personale({ setErr }) {
                 </tr>
               </thead>
               <tbody>
-                {moduli.map((m) => (
+                {moduli.filter((m) => !perPersona(m.codice)).map((m) => (
                   <tr key={m.codice}>
                     <th>
                       {m.nome}
@@ -407,6 +426,38 @@ export function Personale({ setErr }) {
               </tbody>
             </table>
           </div>
+          )}
+
+          {/* Gli ordini ai fornitori hanno prezzi d'acquisto e condizioni: non si
+              danno a un ruolo intero ma a persone scelte. Un tocco accende o
+              spegne la pagina e il suo riquadro insieme. */}
+          {moduli.some((m) => m.codice === "ordini_fornitori") && (
+            <React.Fragment>
+              <h2 className="adm-sezione-titolo" style={{ marginTop: "var(--space-6)" }}>
+                <Icon name="truck" size={14} color="var(--cra-red)" /> Accesso a «Ordini ai fornitori»</h2>
+              <Spiega classe="adm-regola">Questa sezione <b>non è legata al ruolo</b>: la vede solo chi abiliti qui, una persona alla volta (con il relativo riquadro nella pagina personale). Contiene i prezzi d'acquisto e le condizioni dei fornitori. L'amministratore la vede sempre.</Spiega>
+              <div className="adm-perm-elenco" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+                {dip.filter((d) => d.attivo && d.ruolo !== "admin")
+                  .sort((x, y) => `${x.nome ?? ""} ${x.cognome ?? ""}`.localeCompare(`${y.nome ?? ""} ${y.cognome ?? ""}`))
+                  .map((d) => {
+                    const acceso = haModuloPersona("ordini_fornitori", d.id);
+                    return (
+                      <button key={d.id} type="button" className={`adm-perm-voce ${acceso ? "si" : "no"}`}
+                        disabled={personaInCorso === d.id} onClick={() => cambiaPersona("ordini_fornitori", d.id)}
+                        aria-pressed={acceso}>
+                        <span>
+                          <b>{`${d.nome ?? ""} ${d.cognome ?? ""}`.trim()}</b>
+                          <span className="adm-sub">{RUOLI[d.ruolo] ?? d.ruolo}{d.zone?.nome ? ` · ${d.zone.nome}` : ""}{d.user_id ? "" : " · non ancora collegato"}</span>
+                        </span>
+                        <span className="adm-perm-esito">
+                          <Icon name={acceso ? "check" : "x"} size={16} color={acceso ? "#2E7D4F" : "var(--cra-red)"} />
+                          {acceso ? "Abilitato" : "No"}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </React.Fragment>
           )}
         </React.Fragment>
       )}

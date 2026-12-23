@@ -218,11 +218,6 @@ export function Accedi({ onNavigate }) {
           <Button variant="accent" style={{ lineHeight: 1.15, minHeight: "48px" }} iconRight={<Icon name="arrow-right" size={16} />} onClick={() => onNavigate("interno")}>
             Entra nell'area interna
           </Button>
-          {isAdmin && (
-            <Button variant="dark" iconLeft={<Icon name="shield-check" size={16} color="var(--cra-gold)" />} onClick={() => onNavigate("admin")}>
-              Back-office
-            </Button>
-          )}
           <Button variant="secondary" onClick={() => onNavigate("home")}>
             Vai al sito
           </Button>

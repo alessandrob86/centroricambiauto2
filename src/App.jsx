@@ -1,10 +1,7 @@
 import React from "react";
 import { Header } from "./sections/Header.jsx";
-import { Hero } from "./sections/Hero.jsx";
-import { Services, Brands } from "./sections/Services.jsx";
-import { StatsBand, Strengths } from "./sections/Stats.jsx";
-import { L2FBrand } from "./sections/L2F.jsx";
-import { Locations, Footer } from "./sections/Locations.jsx";
+import { Home } from "./sections/home/index.jsx";
+import { Footer } from "./sections/Locations.jsx";
 import { Contact } from "./sections/Contact.jsx";
 import { About } from "./sections/About.jsx";
 import { Privacy, Cookie } from "./sections/Legal.jsx";
@@ -14,16 +11,18 @@ import { BarraAnnunci } from "./components/BarraAnnunci.jsx";
 import { Campanella } from "./components/Campanella.jsx";
 import { Feedback } from "./components/Feedback.jsx";
 import { tracciaVisita } from "./lib/traccia.js";
+import { puoUscire } from "./lib/guardia.js";
 
 /* Sezioni ecommerce e back-office: lazy per non appesantire la vetrina. */
 const Store = React.lazy(() => import("./sections/Store.jsx").then((m) => ({ default: m.Store })));
 const StoreProduct = React.lazy(() => import("./sections/StoreProduct.jsx").then((m) => ({ default: m.StoreProduct })));
 const Admin = React.lazy(() => import("./sections/Admin.jsx").then((m) => ({ default: m.Admin })));
 const Interno = React.lazy(() => import("./sections/Interno.jsx").then((m) => ({ default: m.Interno })));
+const Andamento = React.lazy(() => import("./sections/andamento/index.jsx"));
 
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
 
-const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "store", "admin", "interno"];
+const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "store", "admin", "interno", "andamento"];
 
 /* Route = { page, param }: tre pagine portano un segmento parametro
    (#/admin/<pannello> apre il back-office già sul pannello giusto).
@@ -35,7 +34,7 @@ const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "st
 function routeFromHash() {
   const h = window.location.hash.replace(/^#\/?/, "");
   const [base, ...rest] = h.split("/");
-  if ((base === "store" || base === "interno" || base === "admin") && rest.length) {
+  if ((base === "store" || base === "interno" || base === "admin" || base === "andamento") && rest.length) {
     return { page: base, param: decodeURIComponent(rest.join("/")) };
   }
   return { page: PAGES.includes(base) ? base : "home", param: null };
@@ -57,22 +56,11 @@ function ComingSoon({ title, loading = false }) {
   );
 }
 
-function Home({ onNavigate }) {
-  return (
-    <React.Fragment>
-      <Hero onNavigate={onNavigate} />
-      <Brands />
-      <Services />
-      <StatsBand />
-      <Strengths />
-      <L2FBrand />
-      <Locations />
-    </React.Fragment>
-  );
-}
-
 export default function App() {
   const [route, setRoute] = useState(routeFromHash);
+  /* L'indirizzo della pagina che si sta guardando: se chi ha modifiche non
+     salvate risponde «resta», col tasto Indietro si torna qui. */
+  const hashQui = useRef(typeof window !== "undefined" ? window.location.hash : "");
   const [pendingAnchor, setPendingAnchor] = useState(null);
   const page = route.page;
 
@@ -81,7 +69,8 @@ export default function App() {
     if (!el) return false;
     /* offset = altezza reale dell'header sticky, non un numero fisso */
     const header = document.querySelector("header");
-    const offset = (header ? header.offsetHeight : 113) + 8;
+    /* le scene a tutto schermo della home (data-filo) vogliono il bordo esatto */
+    const offset = el.hasAttribute("data-filo") ? 0 : (header ? header.offsetHeight : 113) + 8;
     const top = window.scrollY + el.getBoundingClientRect().top - offset;
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
     el.classList.add("anchor-flash");
@@ -97,6 +86,8 @@ export default function App() {
      rifiuterebbe (401). Store, area interna e vetrina si distinguono,
      perché rispondono a domande diverse. */
   useEffect(() => {
+    /* L'area privata ha il suo registro: qui non lascia traccia. */
+    if (page === "andamento") return;
     const dove = page === "store" ? "cra" : page === "interno" ? "interno" : "vetrina";
     /* Nell'area interna si segna la pagina, non quale cliente si è aperto. */
     tracciaVisita(dove, page === "interno" || page === "admin" ? routeKey(route).split("/").slice(0, 2).join("/") : routeKey(route));
@@ -121,6 +112,9 @@ export default function App() {
      ripristina la posizione di scroll salvata per la pagina di destinazione. */
   useEffect(() => {
     const onHash = () => {
+      const qui = window.location.hash;
+      if (qui !== hashQui.current && !puoUscire()) { window.history.pushState(null, "", hashQui.current); return; }
+      hashQui.current = qui;
       const target = routeFromHash();
       setRoute(target);
       const saved = scrollPos.current[routeKey(target)] || 0;
@@ -146,6 +140,7 @@ export default function App() {
      riconosciuta non dà errore, scivola in home — ed è esattamente quello
      che faceva la campanella. */
   const navigate = (grezzo) => {
+    if (!puoUscire()) return;
     const id = String(grezzo ?? "").replace(/^\/?#?\/?/, "");
     scrollPos.current[routeKey(route)] = window.scrollY;
     const [base, ...rest] = id.split("/");
@@ -157,12 +152,14 @@ export default function App() {
       } else {
         window.scrollTo({ top: 0, behavior: "auto" });
         setHash("home");
+        hashQui.current = window.location.hash;
         setRoute({ page: "home", param: null });
         setPendingAnchor(id);
       }
       return;
     }
     setHash(id);
+    hashQui.current = window.location.hash;
     setRoute({ page: base, param: rest.length ? decodeURIComponent(rest.join("/")) : null });
     setPendingAnchor(null);
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -198,6 +195,11 @@ export default function App() {
         {page === "interno" && (
           <React.Suspense fallback={<ComingSoon title="Area interna" loading />}>
             <Interno onNavigate={navigate} tab={route.param} />
+          </React.Suspense>
+        )}
+        {page === "andamento" && (
+          <React.Suspense fallback={<ComingSoon title="Un momento" loading />}>
+            <Andamento onNavigate={navigate} tab={route.param} />
           </React.Suspense>
         )}
       </main>

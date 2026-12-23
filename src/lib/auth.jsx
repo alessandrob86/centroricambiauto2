@@ -28,6 +28,7 @@ export const AuthProvider = ({ children }) => {
   const [officina, setOfficina] = useState(null);
   const [dipendente, setDipendente] = useState(null);
   const [avvio, setAvvio] = useState(null);
+  const [andamento, setAndamento] = useState(false);
   const [loading, setLoading] = useState(true);
 
   /** Carica in parallelo le due identità possibili dell'utente e il posto
@@ -69,6 +70,19 @@ export const AuthProvider = ({ children }) => {
       sub.subscription.unsubscribe();
     };
   }, [loadProfilo]);
+
+  /* Il pulsante «Andamento» compare solo a chi ha ricevuto la password di
+     quell'area. Si chiede dopo, senza far aspettare la pagina, e solo per i
+     ruoli che possono averla. Qui si decide cosa mostrare: chi può vedere i
+     numeri lo decide il database, a ogni domanda. */
+  const ruoloDip = dipendente?.ruolo ?? null, idDip = dipendente?.id ?? null;
+  useEffect(() => {
+    setAndamento(false);
+    if (!idDip || !["admin", "manager", "finanza", "rappresentante"].includes(ruoloDip)) return undefined;
+    let vivo = true;
+    supabase.rpc("and_stato").then(({ data }) => { if (vivo) setAndamento(!!data); }, () => {});
+    return () => { vivo = false; };
+  }, [idDip, ruoloDip]);
 
   /* Restituisce anche dove atterrare. Il profilo si ricarica comunque da
      solo al cambio di sessione, ma arriva un attimo dopo: la pagina di
@@ -113,10 +127,11 @@ export const AuthProvider = ({ children }) => {
   }, [loadProfilo]);
 
   const signOut = useCallback(async () => {
+    if (andamento) await supabase.rpc("and_esci").then(() => {}, () => {});   // chi esce dal sito richiude anche l'area
     await supabase.auth.signOut();
     setOfficina(null);
     setDipendente(null);
-  }, []);
+  }, [andamento]);
 
   const refreshOfficina = useCallback(
     () => loadProfilo(session?.user?.id),
@@ -164,6 +179,8 @@ export const AuthProvider = ({ children }) => {
     /** Dove atterra dopo il login: codice di una scheda dell'area interna,
      *  'sito' per la home pubblica, null per chi non è personale. */
     avvio,
+    /** Ha la password di «Andamento», l'area privata con il fatturato. */
+    andamento,
     /** Back-office CRA e L2F: l'admin cliente storico o un dipendente admin. */
     isAdmin: officina?.is_admin === true || dipendente?.ruolo === "admin",
     signIn,

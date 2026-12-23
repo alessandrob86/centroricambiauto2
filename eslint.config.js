@@ -41,7 +41,10 @@ export default [
         argsIgnorePattern: "^_",
         caughtErrors: "none",
       }],
-      "no-undef": "off",        // lo copre già il bundler, e JSX lo confonde
+      // Un pezzo usato senza importarlo compila lo stesso e fa cadere la pagina
+      // quando si apre: il 23 dicembre 2026 è successo ad «Accessi al sito».
+      "no-undef": "error",
     },
   },
+  { files: ["netlify/**/*.js"], languageOptions: { globals: { ...globals.node } } },
 ];

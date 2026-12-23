@@ -266,6 +266,7 @@ body:has(.nav-int) :is(.dip-camp, .dip-feed) { z-index: 96; }
   .adm-prod .adm-btn svg:not(:only-child) { display: none; }
 }
 @media (max-width: 350px) {
+  .hdr .hdr-logo { height: 26px !important; }
   .dip-rank-val { font-size: 14px !important; }
   .dip-rank-barra, .dip-rank-trac { display: none; }
   .a-schede tr { grid-template-columns: minmax(0, 1fr); }

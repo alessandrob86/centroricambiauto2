@@ -35,6 +35,14 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
  * prodotti nuovi (creare un prodotto L2F richiede famiglia e variante-padre
  * corrette). I codici senza corrispondenza finiscono in `non_trovati`.
  *
+ * TESTI (solo le schede con `testi`: filtri e kit): `applicazione` e `oe`
+ * passano al prodotto SOLO se il prodotto non li ha ancora. Servono a
+ * completare i prodotti creati spenti; i testi già scritti (spesso più curati
+ * di quelli del foglio) non vengono mai sovrascritti.
+ *
+ * Una scheda che manca nel foglio non blocca le altre: finisce in
+ * `schede_mancanti`.
+ *
  * Secret richiesti:
  *   GOOGLE_SA_KEY            JSON integrale della chiave del service account
  *   CATALOGO_SPREADSHEET_ID  id del foglio (fallback: app_config.catalogo_spreadsheet_id)
@@ -57,12 +65,15 @@ type TabCfg = {
   fonte: string;
   /** colonne codice da provare, in ordine (le batterie hanno anche il codice EX) */
   codici: string[];
+  /** applicazione e oe completano il prodotto quando il prodotto non li ha */
+  testi?: boolean;
 };
 const TABS: TabCfg[] = [
   { tab: "batterie", fonte: "batterie", codici: ["codice_l2f", "codice_ex"] },
   { tab: "lampade", fonte: "lampade", codici: ["codice_l2f"] },
   { tab: "lubrificanti", fonte: "lubrificanti", codici: ["codice_l2f"] },
-  { tab: "filtri", fonte: "filtri", codici: ["codice_l2f"] },
+  { tab: "filtri", fonte: "filtri", codici: ["codice_l2f"], testi: true },
+  { tab: "kit", fonte: "kit", codici: ["codice_l2f"], testi: true },
   { tab: "pastiglie", fonte: "pastiglie", codici: ["codice_l2f"] },
 ];
 
@@ -71,6 +82,7 @@ const COLONNE_STRUTTURALI = new Set([
   "gamma", "codice_l2f", "codice_ex", "box", "ah", "spunto", "polo", "dimensioni",
   "sezione", "nome", "imballo", "specifiche", "ece", "tipologia", "lumen",
   "applicazione", "oe", "rif_brembo", "lato",
+  "contiene", "riferimenti",   // kit e filtri: note per chi compila il foglio
   "listino",              // prezzo di listino pubblico
   "netto", "netto_nord",  // prezzo universale (netto_nord = alias storico)
 ]);
@@ -147,19 +159,36 @@ async function getAccessToken(saRaw: string): Promise<string> {
 }
 
 /* ---------- Lettura dei tab ---------- */
-async function fetchTabs(spreadsheetId: string, token: string): Promise<Record<string, string[][]>> {
-  const params = TABS.map((t) => `ranges=${encodeURIComponent(t.tab)}`).join("&");
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchGet?${params}&valueRenderOption=UNFORMATTED_VALUE`;
-  const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+async function fetchTabs(
+  spreadsheetId: string,
+  token: string,
+): Promise<{ raw: Record<string, string[][]>; mancanti: string[] }> {
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+  const auth = { headers: { Authorization: `Bearer ${token}` } };
+  const errore = (data: { error?: { message?: string } }, status: number) =>
+    new Error(`Sheets API: ${data?.error?.message ?? status} — verifica che il foglio sia condiviso col service account`);
+
+  // Prima i nomi delle schede: chiedere una scheda che non c'è fa fallire
+  // tutta la lettura, e una scheda nuova (o rinominata) non deve fermare le altre.
+  const respMeta = await fetch(`${base}?fields=sheets.properties.title`, auth);
+  const meta = await respMeta.json();
+  if (!respMeta.ok) throw errore(meta, respMeta.status);
+  const presenti = new Set<string>(
+    (meta.sheets ?? []).map((s: { properties?: { title?: string } }) => String(s.properties?.title ?? "")),
+  );
+  const daLeggere = TABS.filter((t) => presenti.has(t.tab));
+  const mancanti = TABS.filter((t) => !presenti.has(t.tab)).map((t) => t.tab);
+
+  const raw: Record<string, string[][]> = {};
+  if (!daLeggere.length) return { raw, mancanti };
+  const params = daLeggere.map((t) => `ranges=${encodeURIComponent(t.tab)}`).join("&");
+  const resp = await fetch(`${base}/values:batchGet?${params}&valueRenderOption=UNFORMATTED_VALUE`, auth);
   const data = await resp.json();
-  if (!resp.ok) {
-    throw new Error(`Sheets API: ${data?.error?.message ?? resp.status} — verifica che il foglio sia condiviso col service account`);
+  if (!resp.ok) throw errore(data, resp.status);
+  for (let i = 0; i < daLeggere.length; i++) {
+    raw[daLeggere[i].tab] = (data.valueRanges?.[i]?.values ?? []) as string[][];
   }
-  const out: Record<string, string[][]> = {};
-  for (let i = 0; i < TABS.length; i++) {
-    out[TABS[i].tab] = (data.valueRanges?.[i]?.values ?? []) as string[][];
-  }
-  return out;
+  return { raw, mancanti };
 }
 
 /** Righe → oggetti, mappando per NOME di colonna (non per posizione). */
@@ -217,13 +246,13 @@ Deno.serve(async (req: Request) => {
 
     /* --- lettura foglio --- */
     const token = await getAccessToken(saRaw);
-    const raw = await fetchTabs(spreadsheetId, token);
+    const { raw, mancanti: schede_mancanti } = await fetchTabs(spreadsheetId, token);
 
     /* --- indici: cataloghi + categorie cliente --- */
     // Catalogo UNICO: products + product_variants alimentano entrambe le vetrine
     // (L2F è il private label di CRA). Non esiste più una tabella cra_products.
     const [pRes, vRes, catRes] = await Promise.all([
-      admin.from("products").select("id, codice_l2f"),
+      admin.from("products").select("id, codice_l2f, applicazione, riferimento_oe"),
       admin.from("product_variants").select("id, codice_l2f"),
       admin.from("categorie_cliente").select("id, nome"),
     ]);
@@ -231,6 +260,14 @@ Deno.serve(async (req: Request) => {
 
     const byProduct = new Map<string, string>();
     for (const p of pRes.data ?? []) byProduct.set(norm(p.codice_l2f), p.id);
+    /** prodotti senza applicazione / senza OE: solo questi ricevono i testi del foglio */
+    const vuoto = (v: unknown) => String(v ?? "").trim() === "";
+    const senzaApplicazione = new Set<string>();
+    const senzaOe = new Set<string>();
+    for (const p of pRes.data ?? []) {
+      if (vuoto(p.applicazione)) senzaApplicazione.add(p.id);
+      if (vuoto(p.riferimento_oe)) senzaOe.add(p.id);
+    }
     const byVariant = new Map<string, string>();
     for (const v of vRes.data ?? []) byVariant.set(norm(v.codice_l2f), v.id);
 
@@ -276,7 +313,10 @@ Deno.serve(async (req: Request) => {
     /* --- accumulatori --- */
     const nettoProd: { product_id: string; prezzo_netto: number }[] = [];
     const nettoVar: { variant_id: string; prezzo_netto: number }[] = [];
-    const updProd: { id: string; prezzo_listino: number | null; fonte: string }[] = [];
+    const updProd: {
+      id: string; prezzo_listino: number | null; fonte: string;
+      applicazione?: string; riferimento_oe?: string;
+    }[] = [];
     const updVar: { id: string; prezzo_listino: number | null }[] = [];
     /** categoria id → prezzi da scrivere / da rimuovere */
     type Bucket = {
@@ -348,7 +388,14 @@ Deno.serve(async (req: Request) => {
 
         // ---- prezzo base ----
         if (pid) {
-          updProd.push({ id: pid, prezzo_listino: listinoPubblico, fonte: cfg.fonte });
+          const u: (typeof updProd)[number] = { id: pid, prezzo_listino: listinoPubblico, fonte: cfg.fonte };
+          if (cfg.testi) {
+            const appl = String(r["applicazione"] ?? "").trim();
+            const oe = String(r["oe"] ?? "").trim();
+            if (appl && senzaApplicazione.has(pid)) { u.applicazione = appl; senzaApplicazione.delete(pid); }
+            if (oe && senzaOe.has(pid)) { u.riferimento_oe = oe; senzaOe.delete(pid); }
+          }
+          updProd.push(u);
           if (universale != null) nettoProd.push({ product_id: pid, prezzo_netto: universale });
         } else if (vid) {
           updVar.push({ id: vid, prezzo_listino: listinoPubblico });
@@ -373,11 +420,20 @@ Deno.serve(async (req: Request) => {
 
     /* --- scritture: prezzo base --- */
     let aggiornati_l2f = 0;
-    for (const u of updProd) {
-      const patch: Record<string, unknown> = { fonte_listino: u.fonte };
-      if (u.prezzo_listino != null) patch.prezzo_listino = u.prezzo_listino;
-      const { error } = await admin.from("products").update(patch).eq("id", u.id);
-      if (!error) aggiornati_l2f++;
+    let testi_completati = 0;
+    // A gruppi di 20 in parallelo: con filtri e kit le righe sono diverse centinaia.
+    for (let i = 0; i < updProd.length; i += 20) {
+      await Promise.all(updProd.slice(i, i + 20).map(async (u) => {
+        const patch: Record<string, unknown> = { fonte_listino: u.fonte };
+        if (u.prezzo_listino != null) patch.prezzo_listino = u.prezzo_listino;
+        if (u.applicazione) patch.applicazione = u.applicazione;
+        if (u.riferimento_oe) patch.riferimento_oe = u.riferimento_oe;
+        const { error } = await admin.from("products").update(patch).eq("id", u.id);
+        if (!error) {
+          aggiornati_l2f++;
+          if (u.applicazione || u.riferimento_oe) testi_completati++;
+        }
+      }));
     }
     for (const u of updVar) {
       if (u.prezzo_listino == null) continue;
@@ -412,11 +468,14 @@ Deno.serve(async (req: Request) => {
         prezzi += rows.length;
       };
       const togli = async (tab: string, key: string, ids: string[]) => {
-        if (!ids.length) return;
-        const { error, count } = await admin.from(tab).delete({ count: "exact" })
-          .eq("listino_id", lid).in(key, ids);
-        if (error) throw new Error(`${tab} (rimozione): ${error.message}`);
-        rimossi += count ?? 0;
+        // A pezzi di 100: gli id finiscono nell'indirizzo della richiesta, e
+        // centinaia di righe senza prezzo (i filtri nuovi) lo farebbero troppo lungo.
+        for (let i = 0; i < ids.length; i += 100) {
+          const { error, count } = await admin.from(tab).delete({ count: "exact" })
+            .eq("listino_id", lid).in(key, ids.slice(i, i + 100));
+          if (error) throw new Error(`${tab} (rimozione): ${error.message}`);
+          rimossi += count ?? 0;
+        }
       };
 
       await scrivi("listino_prezzi_prod", "product_id", b.prod, "prezzo_netto");
@@ -432,6 +491,10 @@ Deno.serve(async (req: Request) => {
       tabs,
       aggiornati_l2f,
       netti_universali,
+      /** prodotti che hanno preso applicazione o OE dal foglio (avevano il campo vuoto) */
+      testi_completati,
+      /** schede previste ma assenti dal foglio: saltate, le altre sono state lette */
+      schede_mancanti,
       listini: listini_scritti,
       /** Verità esatta su quali categorie comanda il foglio: il pannello la usa
        *  per decidere quali celle bloccare, senza doverla indovinare. */

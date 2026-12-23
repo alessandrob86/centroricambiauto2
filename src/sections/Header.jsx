@@ -42,9 +42,9 @@ function EcomItem({ href, onClick, icon, iconColor = "var(--cra-gold)", children
 }
 
 /* Versione mobile del menu Ecom: righe piene nel pannello hamburger
-   (niente dropdown annidato sotto i 1024px). */
+   (niente dropdown annidato sotto i 1180px). */
 function MobileEcomRows({ go }) {
-  const { session, isActive, isAdmin, isStaff, signOut } = useAuth();
+  const { session, isActive, isAdmin, isStaff, andamento, signOut } = useAuth();
   const row = (active = false) => ({
     display: "flex", alignItems: "center", gap: "10px", width: "100%",
     background: "none", border: "none", cursor: "pointer", textAlign: "left",
@@ -77,7 +77,12 @@ function MobileEcomRows({ go }) {
           <Icon name="users" size={17} color="var(--cra-gold)" /> Area interna
         </button>
       )}
-      {isAdmin && (
+      {andamento && (
+        <button onClick={() => go("andamento")} style={row()}>
+          <Icon name="lock" size={17} color="var(--cra-gold)" /> Andamento
+        </button>
+      )}
+      {isAdmin && !isStaff && (
         <button onClick={() => go("admin")} style={row()}>
           <Icon name="shield-check" size={17} color="var(--cra-gold)" /> Admin
         </button>
@@ -90,9 +95,11 @@ function MobileEcomRows({ go }) {
 }
 
 /* Bottone Ecom dell'header: sloggato → Login; loggato → dropdown con
-   B2B, CRA Store, Admin (solo admin) e Logout. */
+   B2B, CRA Store, Area interna e Logout. «Admin» resta solo per un
+   amministratore senza scheda da dipendente: gli altri hanno le stesse
+   pagine dentro l'area interna. */
 function EcomMenu({ go }) {
-  const { session, isActive, isAdmin, isStaff, signOut } = useAuth();
+  const { session, isActive, isAdmin, isStaff, andamento, signOut } = useAuth();
   const [open, setOpen] = React.useState(false);
   const wrapRef = React.useRef(null);
 
@@ -144,7 +151,8 @@ function EcomMenu({ go }) {
           <EcomItem href={B2B_URL} icon="cog">B2B Ricambi</EcomItem>
           {isActive && <EcomItem onClick={() => pick("store")} icon="store">CRA Store</EcomItem>}
           {isStaff && <EcomItem onClick={() => pick("interno")} icon="users">Area interna</EcomItem>}
-          {isAdmin && <EcomItem onClick={() => pick("admin")} icon="shield-check">Admin</EcomItem>}
+          {andamento && <EcomItem onClick={() => pick("andamento")} icon="lock">Andamento</EcomItem>}
+          {isAdmin && !isStaff && <EcomItem onClick={() => pick("admin")} icon="shield-check">Admin</EcomItem>}
           <div style={{ height: "1px", background: "var(--char-800)", margin: "6px 0" }} />
           <EcomItem onClick={onLogout} icon="log-out" danger>Logout</EcomItem>
         </div>
@@ -156,14 +164,14 @@ function EcomMenu({ go }) {
 /* Bottone L2F dedicato: logo del marchio su fondo trasparente (l'argento + il
    rosso si leggono bene sull'header scuro), con bagliore rosso sul logo al
    passaggio. Volutamente diverso dal cromato "E-Com". */
-function L2FNavButton({ logoHeight = 24 }) {
+function L2FNavButton({ logoHeight = 24, pieno = false }) {
   const [hover, setHover] = React.useState(false);
   return (
     <a href="https://www.l2f.it" target="_blank" rel="noopener noreferrer" title="Scopri L2F — la nostra linea premium"
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{
         display: "inline-flex", alignItems: "center", justifyContent: "center",
-        background: hover ? "rgba(255,255,255,0.07)" : "transparent",
+        background: pieno ? "var(--char-900)" : hover ? "rgba(255,255,255,0.07)" : "transparent",
         borderRadius: "var(--radius-sm)", padding: "8px 14px", textDecoration: "none",
         transform: hover ? "translateY(-1px)" : "none",
         transition: "background var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard)",
@@ -186,10 +194,16 @@ const NAV = [
 
 export function Header({ current, onNavigate }) {
   const [scrolled, setScrolled] = React.useState(false);
+  /* In home, scendendo la riga dei contatti si ritira; risalendo ritorna. */
+  const [ritirata, setRitirata] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   React.useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 30);
+    let prima = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY; setScrolled(y > 30);
+      if (Math.abs(y - prima) > 6) { setRitirata(y > prima && y > 160); prima = y; }
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
@@ -205,6 +219,7 @@ export function Header({ current, onNavigate }) {
 
   /* Trasparente sopra la hero (solo in home, in cima); solido altrove, scrollando o a menu aperto */
   const solid = scrolled || current !== "home" || menuOpen;
+  const inchiostro = solid ? "var(--char-200)" : "var(--char-900)";
 
   const go = (id) => { setMenuOpen(false); onNavigate(id); };
 
@@ -212,23 +227,23 @@ export function Header({ current, onNavigate }) {
     background: "none", border: "none", cursor: "pointer", padding: "4px 0",
     fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-sm)",
     textTransform: "uppercase", letterSpacing: "var(--ls-caps)",
-    color: active ? "var(--cra-gold)" : "var(--char-200)",
-    borderBottom: active ? "2px solid var(--cra-gold)" : "2px solid transparent",
+    color: active && solid ? "var(--cra-gold)" : inchiostro,
+    borderBottom: active ? `2px solid ${solid ? "var(--cra-gold)" : "var(--char-900)"}` : "2px solid transparent",
     transition: "color var(--dur-base) var(--ease-standard)",
   });
 
   return (
-    <header className={`hdr${current === "interno" || current === "admin" ? " hdr-interna" : ""}`} style={{
+    <header className={`hdr${current === "home" ? " hdr-casa" : ""}${current === "interno" || current === "admin" || current === "andamento" ? " hdr-interna" : ""}${current === "interno" ? " hdr-piena" : ""}${current === "admin" ? " hdr-larga" : ""}`} style={{
       position: "sticky", top: 0, zIndex: 50,
-      background: solid ? "rgba(27, 32, 31, 0.96)" : "linear-gradient(180deg, rgba(15,18,17,0.62), rgba(15,18,17,0.18))",
-      backdropFilter: "blur(14px)",
-      WebkitBackdropFilter: "blur(14px)",
-      borderBottom: solid ? "1px solid var(--char-700)" : "1px solid rgba(255,255,255,0.08)",
+      /* in cima alla home sta sull'oro, senza fondo; poi diventa antracite */
+      background: solid ? "rgba(27, 32, 31, 0.97)" : "transparent",
+      borderBottom: solid ? "1px solid var(--char-700)" : "1px solid transparent",
       boxShadow: solid && scrolled ? "var(--shadow-md)" : "none",
-      transition: "background var(--dur-slow) var(--ease-standard), border-color var(--dur-slow) var(--ease-standard), box-shadow var(--dur-slow) var(--ease-standard)",
+      transform: current === "home" && ritirata && !menuOpen ? "translateY(calc(-1 * var(--header-utility-h)))" : "none",
+      transition: "background var(--dur-slow) var(--ease-standard), border-color var(--dur-slow) var(--ease-standard), box-shadow var(--dur-slow) var(--ease-standard), transform 420ms var(--ease-out)",
     }}>
       {/* top utility bar */}
-      <div className="hdr-utility" style={{ background: "transparent", color: "var(--char-300)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="hdr-utility" style={{ background: solid ? "transparent" : "var(--char-900)", color: "var(--char-200)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <Container style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--header-utility-h)", fontSize: "var(--fs-xs)" }}>
           <span className="hdr-utility-left" style={{ display: "inline-flex", alignItems: "center", gap: "16px", fontWeight: "var(--fw-semibold)", letterSpacing: "0.04em", textTransform: "uppercase", whiteSpace: "nowrap" }}>
             {/* padding + margine negativo: area di tocco ≥44px senza alzare la barra */}
@@ -252,22 +267,22 @@ export function Header({ current, onNavigate }) {
       {/* main bar */}
       <Container className="hdr-barra" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--header-h)" }}>
         <button onClick={() => go("home")} aria-label="Centro Ricambi Auto — Home" style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", flexShrink: 0 }}>
-          <Logo variant="horizontal" onDark height={46} className="hdr-logo" />
+          <Logo variant="testata" fondo={solid ? "scuro" : "oro"} height={50} className="hdr-logo" />
         </button>
 
         {/* nav desktop */}
         <nav className="hdr-nav" style={{ display: "flex", alignItems: "center", gap: "var(--space-6)" }}>
           {NAV.map((n) => (
             <button key={n.id} onClick={() => go(n.id)} style={navBtnStyle(current === n.id)}
-            onMouseEnter={(e) => { if (current !== n.id) e.currentTarget.style.color = "var(--cra-white)"; }}
-            onMouseLeave={(e) => { if (current !== n.id) e.currentTarget.style.color = "var(--char-200)"; }}>
+            onMouseEnter={(e) => { if (current !== n.id) e.currentTarget.style.color = solid ? "var(--cra-white)" : "var(--red-600)"; }}
+            onMouseLeave={(e) => { if (current !== n.id) e.currentTarget.style.color = inchiostro; }}>
               {n.label}
             </button>
           ))}
           <Button variant="primary" size="sm" iconLeft={<Icon name="file-text" size={15} />} onClick={() => go("contatti")}>
             Preventivo
           </Button>
-          <L2FNavButton logoHeight={24} />
+          <L2FNavButton logoHeight={24} pieno={!solid} />
           <EcomMenu go={go} />
         </nav>
 
@@ -275,8 +290,8 @@ export function Header({ current, onNavigate }) {
         <div className="hdr-mobile-controls">
           <Button variant="primary" size="sm" className="hdr-preventivo" style={{ minHeight: "44px" }} onClick={() => go("contatti")}>Preventivo</Button>
           <button onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "Chiudi menu" : "Apri menu"} aria-expanded={menuOpen}
-            style={{ background: "none", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "var(--radius-sm)", cursor: "pointer", minWidth: "44px", minHeight: "44px", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--cra-white)" }}>
-            <Icon name={menuOpen ? "x" : "menu"} size={20} color="var(--cra-white)" />
+            style={{ background: "none", border: solid ? "1px solid rgba(255,255,255,0.25)" : "1px solid var(--char-900)", borderRadius: "var(--radius-sm)", cursor: "pointer", minWidth: "44px", minHeight: "44px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+            <Icon name={menuOpen ? "x" : "menu"} size={20} color={solid ? "var(--cra-white)" : "var(--char-900)"} />
           </button>
         </div>
       </Container>

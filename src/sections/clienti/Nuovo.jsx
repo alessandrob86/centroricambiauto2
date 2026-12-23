@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { createOfficina } from "../../lib/adminApi.js";
+import { ZONE } from "./conti.js";
 import { Detto } from "./Detto.jsx";
 
 const { useState } = React;
@@ -14,7 +15,7 @@ const CAMPI = [
 /* Un cliente nuovo. Nasce senza accesso ai negozi: se un domani il titolare
    si registra col codice d'invito, si collega a questa scheda. */
 export function Nuovo({ categorie, indietro, creato }) {
-  const [f, setF] = useState(() => Object.fromEntries([...CAMPI.map(([k]) => [k, ""]), ["categoria_cliente", ""]]));
+  const [f, setF] = useState(() => Object.fromEntries([...CAMPI.map(([k]) => [k, ""]), ["zona", ""], ["categoria_cliente", ""]]));
   const [busy, setBusy] = useState(false);
   const [detto, setDetto] = useState(null);
   const metti = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -41,6 +42,13 @@ export function Nuovo({ categorie, indietro, creato }) {
           {CAMPI.map(([k, nome, es, largo]) => (
             <label key={k} className={`adm-fld ${largo ? "largo" : ""}`}><span>{nome}</span><input type="text" value={f[k]} placeholder={es} onChange={metti(k)} /></label>
           ))}
+          <label className="adm-fld">
+            <span>Zona</span>
+            <select value={f.zona} onChange={metti("zona")}>
+              <option value="">Non categorizzato</option>
+              {ZONE.map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+          </label>
           <label className="adm-fld">
             <span>Categoria prezzi</span>
             <select value={f.categoria_cliente} onChange={metti("categoria_cliente")}>

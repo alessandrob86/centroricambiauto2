@@ -38,12 +38,10 @@ export async function submitOrder({ officinaId, items, note, totale }) {
 
   tracciaOrdine(order.numero, totale);
 
-  // Notifica email (best-effort): non blocca la conferma se fallisce.
-  try {
-    await supabase.functions.invoke("send-order-cra", { body: { order_id: order.id } });
-  } catch {
-    /* la proposta è comunque registrata a DB */
-  }
+  // Notifica email (best-effort): non si aspetta. La proposta è già registrata,
+  // e tenere l'officina ferma su «Invio…» mentre parte una mail la porterebbe
+  // a riprovare e a mandarla due volte.
+  supabase.functions.invoke("send-order-cra", { body: { order_id: order.id } }).catch(() => { /* resta a DB */ });
 
   return order;
 }
@@ -52,7 +50,7 @@ export async function submitOrder({ officinaId, items, note, totale }) {
 export async function getMyOrders() {
   const { data, error } = await supabase
     .from("orders")
-    .select("id, numero, stato, totale_listino, note, created_at, order_items(id, codice_l2f, nome, prezzo_unitario, quantita)")
+    .select("id, numero, stato, totale_listino, note, created_at, order_items(id, product_id, variant_id, imballo, codice_l2f, nome, prezzo_unitario, quantita)")
     .eq("sito", "cra")
     .order("created_at", { ascending: false });
   if (error) throw error;

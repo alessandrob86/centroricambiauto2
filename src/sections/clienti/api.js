@@ -7,7 +7,7 @@ import { aperte, stessi } from "./conti.js";
    non ha il diritto trova vuoto, non un errore. */
 
 const CAMPI = "id, user_id, ragione_sociale, codice_cliente, piva, email, telefono, indirizzo, cap, citta, provincia, "
-  + "stato, origine, categoria_cliente, documento_predefinito, cra_abilitata, l2f_abilitata, is_admin, created_at";
+  + "stato, origine, zona, categoria_cliente, documento_predefinito, cra_abilitata, l2f_abilitata, is_admin, created_at";
 
 /* I clienti si chiedono a blocchi: un elenco lungo non sta in un indirizzo. */
 const BLOCCO = 80;

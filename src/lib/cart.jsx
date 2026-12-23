@@ -20,6 +20,8 @@ const PREFISSO = "cra_cart_v3:";
 const VECCHIO = "cra_cart_v2";
 const CartContext = createContext(undefined);
 const NESSUNA = [];
+/** Una quantità oltre questa è quasi sempre un dito scivolato. */
+export const MASSIMO = 999;
 
 const chiaveDi = (utente) => (utente ? PREFISSO + utente : null);
 
@@ -43,6 +45,10 @@ export const CartProvider = ({ children }) => {
      account. */
   const [carrello, setCarrello] = useState(() => ({ chiave, items: load(chiave) }));
   const [isOpen, setIsOpen] = useState(false);
+  /* L'ultima cosa aggiunta e l'ultima tolta: servono a «Annulla» e «Rimetti».
+     Chi sbaglia rimedia con un tocco, invece di rispondere a una domanda prima. */
+  const [ultimo, setUltimo] = useState(null);
+  const [tolto, setTolto] = useState(null);
   // preferenza visualizzazione prezzi: con o senza IVA (persistita)
   const [ivaIncl, setIvaIncl] = useState(() => {
     try { return localStorage.getItem("cra_iva_incl") === "1"; } catch { return false; }
@@ -56,6 +62,8 @@ export const CartProvider = ({ children }) => {
   useEffect(() => {
     setCarrello((c) => (c.chiave === chiave ? c : { chiave, items: load(chiave) }));
     setIsOpen(false);
+    setUltimo(null);
+    setTolto(null);
   }, [chiave]);
 
   useEffect(() => {
@@ -77,39 +85,74 @@ export const CartProvider = ({ children }) => {
 
   const add = useCallback((item) => {
     const key = item.variant_id ?? item.product_id;
-    const qty = item.quantita ?? 1;
+    const qty = Math.max(1, Math.min(MASSIMO, item.quantita ?? 1));
+    /* «Annulla» toglie quello che è entrato davvero: vicino al massimo è meno. */
+    const prima = items.find((x) => x.key === key)?.quantita ?? 0;
+    setUltimo({ key, quantita: Math.min(MASSIMO, prima + qty) - prima, nome: item.nome, quando: Date.now() });
     setItems((prev) => {
       const i = prev.findIndex((x) => x.key === key);
       if (i >= 0) {
         const next = [...prev];
-        next[i] = { ...next[i], quantita: next[i].quantita + qty };
+        next[i] = { ...next[i], quantita: Math.min(MASSIMO, next[i].quantita + qty) };
         return next;
       }
       return [...prev, { ...item, key, quantita: qty }];
     });
-  }, [setItems]);
+  }, [items, setItems]);
 
-  const setQty = useCallback((key, qty) => {
-    setItems((prev) =>
-      qty <= 0
-        ? prev.filter((x) => x.key !== key)
-        : prev.map((x) => (x.key === key ? { ...x, quantita: qty } : x)),
-    );
+  /** Riallinea i prezzi delle righe a quelli di oggi: { chiave → prezzo }.
+   *  Una riga che il catalogo non conosce più tiene il suo. */
+  const aggiornaPrezzi = useCallback((prezzi) => {
+    setItems((prev) => {
+      let cambiato = false;
+      const next = prev.map((x) => {
+        if (!prezzi.has(x.key) || prezzi.get(x.key) === x.prezzo) return x;
+        cambiato = true;
+        return { ...x, prezzo: prezzi.get(x.key) };
+      });
+      return cambiato ? next : prev;
+    });
   }, [setItems]);
+  const dimenticaUltimo = useCallback(() => setUltimo(null), []);
 
   const remove = useCallback((key) => {
+    const i = items.findIndex((x) => x.key === key);
+    if (i >= 0) setTolto({ item: items[i], indice: i, quando: Date.now() });
     setItems((prev) => prev.filter((x) => x.key !== key));
-  }, [setItems]);
+  }, [items, setItems]);
 
-  const clear = useCallback(() => setItems(() => []), [setItems]);
+  const setQty = useCallback((key, qty) => {
+    if (qty <= 0) { remove(key); return; }
+    setItems((prev) => prev.map((x) => (x.key === key ? { ...x, quantita: Math.min(MASSIMO, qty) } : x)));
+  }, [setItems, remove]);
+
+  /** Toglie quello che è appena entrato (non tutta la riga, se c'era già). */
+  const annullaUltimo = useCallback(() => {
+    if (!ultimo) return;
+    setItems((prev) => prev
+      .map((x) => (x.key === ultimo.key ? { ...x, quantita: x.quantita - ultimo.quantita } : x))
+      .filter((x) => x.quantita > 0));
+    setUltimo(null);
+  }, [ultimo, setItems]);
+
+  /** Rimette la riga appena tolta, al suo posto. */
+  const rimetti = useCallback(() => {
+    if (!tolto) return;
+    setItems((prev) => (prev.some((x) => x.key === tolto.item.key) ? prev
+      : [...prev.slice(0, tolto.indice), tolto.item, ...prev.slice(tolto.indice)]));
+    setTolto(null);
+  }, [tolto, setItems]);
+
+  const clear = useCallback(() => { setItems(() => []); setUltimo(null); setTolto(null); }, [setItems]);
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
 
   const value = useMemo(() => {
     const count = items.reduce((s, x) => s + x.quantita, 0);
-    const totale = items.reduce((s, x) => s + (x.prezzo ?? 0) * x.quantita, 0);
-    return { items, count, totale, add, setQty, remove, clear, isOpen, open, close, ivaIncl, setIvaIncl };
-  }, [items, add, setQty, remove, clear, isOpen, open, close, ivaIncl]);
+    // al centesimo: 0,1 + 0,2 non deve diventare 0,30000000000000004 nell'ordine
+    const totale = Math.round(items.reduce((s, x) => s + (x.prezzo ?? 0) * x.quantita, 0) * 100) / 100;
+    return { items, count, totale, add, setQty, remove, clear, isOpen, open, close, ivaIncl, setIvaIncl, ultimo, annullaUltimo, tolto, rimetti, aggiornaPrezzi, dimenticaUltimo };
+  }, [items, add, setQty, remove, clear, isOpen, open, close, ivaIncl, ultimo, annullaUltimo, tolto, rimetti, aggiornaPrezzi, dimenticaUltimo]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 };

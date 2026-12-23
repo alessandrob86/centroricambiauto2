@@ -6,6 +6,14 @@ export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
+    // Cambiando pagina si riparte: a essere rotta era quella di prima.
+    this.riparti = () => { if (this.state.hasError) this.setState({ hasError: false }); };
+  }
+  componentDidMount() {
+    window.addEventListener("hashchange", this.riparti);
+  }
+  componentWillUnmount() {
+    window.removeEventListener("hashchange", this.riparti);
   }
   static getDerivedStateFromError() {
     return { hasError: true };

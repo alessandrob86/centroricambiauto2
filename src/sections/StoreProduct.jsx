@@ -4,11 +4,12 @@ import { Button } from "../components/ds/Button.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { useCart } from "../lib/cart.jsx";
 import { useAuth } from "../lib/auth.jsx";
-import { getProductByCodice, formatEuro, confezioneLitri, unitaLabel, prezzoVisibile, ivaNota, PLACEHOLDER_IMG, statoOfferta, adesso } from "../lib/craCatalog.js";
+import { getProductByCodice, formatEuro, confezioneLitri, unitaLabel, prezzoVisibile, PLACEHOLDER_IMG, statoOfferta, adesso, prezzoFormato, rigaProposta } from "../lib/craCatalog.js";
+import { Quantita } from "./store/Quantita.jsx";
 import { StoreHead, CartDrawer, StoreGate, NastroOfferta } from "./Store.jsx";
 import { tracciaProdotto, tracciaCarrello } from "../lib/traccia.js";
 
-const { useEffect, useState } = React;
+const { useEffect, useRef, useState } = React;
 
 /* Etichette leggibili per la scheda tecnica; chiavi gestite a parte o nascoste. */
 const SPEC_LABELS = {
@@ -61,6 +62,8 @@ export function StoreProduct({ codice, onNavigate }) {
 
 function StoreProductInner({ codice, onNavigate }) {
   const { add, open, ivaIncl } = useCart();
+  const [aggiunto, setAggiunto] = useState(null);
+  const conferma = useRef(null);
   const { puoProporre, isStaff } = useAuth();
   const [p, setP] = useState(undefined); // undefined = loading, null = non trovato
   const [qty, setQty] = useState(1);
@@ -72,6 +75,7 @@ function StoreProductInner({ codice, onNavigate }) {
     setP(undefined);
     setFoto(0);
     setQty(1);
+    setAggiunto(null);
     getProductByCodice(codice)
       .then((r) => {
         setP(r ?? null);
@@ -139,7 +143,7 @@ function StoreProductInner({ codice, onNavigate }) {
 
             {/* dati */}
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-              <span style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", fontSize: "var(--fs-2xs)", letterSpacing: "var(--ls-eyebrow)", color: "var(--cra-red)" }}>
+              <span style={{ fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", textTransform: "uppercase", fontSize: "13px", letterSpacing: "var(--ls-eyebrow)", color: "var(--cra-red)" }}>
                 {p.categoria_nome ?? "catalogo"}
               </span>
               <h1 style={{ margin: 0, fontFamily: "var(--font-brand)", fontWeight: "var(--fw-black)", fontSize: "var(--fs-2xl)", lineHeight: 1.15, color: "var(--text-strong)" }}>{p.nome}</h1>
@@ -154,26 +158,21 @@ function StoreProductInner({ codice, onNavigate }) {
                   : null;
               })()}
 
-              {/* Formati disponibili: lo stesso articolo in imballi diversi.
-                  Il codice, il prezzo e la confezione seguono la scelta. */}
+              {/* Formati: lo stesso articolo in imballi diversi, ognuno col suo
+                  prezzo già scritto. Il codice, il prezzo e la confezione
+                  seguono la scelta. */}
               {p.conVarianti && (
-                <div>
-                  <span style={{ display: "block", marginBottom: "8px", fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-xs)", textTransform: "uppercase", letterSpacing: "var(--ls-caps)", color: "var(--text-strong)" }}>
-                    Formato
-                  </span>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <div className="store-sp-formati" role="group" aria-label="Formato">
+                  <span className="store-sp-eti">Formato</span>
+                  <div>
                     {p.varianti.map((v) => {
                       const scelta = v.id === variante?.id;
+                      const f = prezzoFormato(v);
                       return (
-                        <button key={v.id} onClick={() => setVarianteId(v.id)} aria-pressed={scelta}
-                          style={{
-                            cursor: "pointer", padding: "9px 14px",
-                            fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-xs)",
-                            background: scelta ? "var(--cra-charcoal)" : "transparent",
-                            color: scelta ? "var(--cra-white)" : "var(--text-strong)",
-                            border: `var(--border-w-2) solid ${scelta ? "var(--cra-charcoal)" : "var(--border-strong)"}`,
-                          }}>
-                          {v.imballo}
+                        <button key={v.id} type="button" onClick={() => { setVarianteId(v.id); setAggiunto(null); }} aria-pressed={scelta}
+                          className={`store-sp-formato ${scelta ? "on" : ""}`}>
+                          <span>{v.imballo}</span>
+                          <b>{formatEuro(prezzoVisibile(f.prezzo, ivaIncl))}{f.unita}</b>
                         </button>
                       );
                     })}
@@ -198,11 +197,11 @@ function StoreProductInner({ codice, onNavigate }) {
                       {formatEuro(prezzoVisibile(prezzoCorrente, ivaIncl))}
                     </span>
                     {unita && <span style={{ fontSize: "0.5em", fontWeight: "var(--fw-bold)", color: "var(--text-muted)" }}> /litro</span>}
-                    <small style={{ display: "block", fontFamily: "var(--font-body)", fontWeight: 400, fontSize: "var(--fs-2xs)", color: "var(--text-muted)", letterSpacing: "0.04em", textTransform: "uppercase" }}>{ivaNota(ivaIncl)} *</small>
+                    <small className="store-sp-iva">{ivaIncl ? "IVA inclusa" : "IVA esclusa"}</small>
                     {conf && (
                       <span style={{ display: "block", marginTop: "8px", fontFamily: "var(--font-brand)", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-md)", color: "var(--cra-red)" }}>
                         Confezione {conf.litri} L: {formatEuro(prezzoVisibile(conf.totale, ivaIncl))}
-                        <span style={{ color: "var(--text-muted)", fontWeight: 400, fontFamily: "var(--font-body)", fontSize: "var(--fs-xs)" }}> ({ivaNota(ivaIncl)})</span>
+                        <span style={{ color: "var(--text-muted)", fontWeight: 400, fontFamily: "var(--font-body)", fontSize: "var(--fs-sm)" }}> ({ivaIncl ? "IVA inclusa" : "IVA esclusa"})</span>
                       </span>
                     )}
                   </div>
@@ -252,47 +251,36 @@ function StoreProductInner({ codice, onNavigate }) {
                   proposta. Agli altri il prezzo, le specifiche e i documenti
                   restano tutti: è per quelli che sono entrati. */}
               {!puoProporre ? (
-                <p style={{ margin: "var(--space-2) 0 0", fontSize: "var(--fs-sm)", color: "var(--text-muted)" }}>
-                  <Icon name="info" size={14} color="var(--cra-gold)" />{" "}
+                <p className="store-sp-nota">
+                  <Icon name="info" size={16} />{" "}
                   {isStaff
-                    ? <React.Fragment>Stai consultando il catalogo. La proposta d'ordine per un cliente si manda dall'<b>area interna</b>, aprendo una promozione nel Card Center.</React.Fragment>
-                    : "Per inviare una proposta d'ordine serve un account officina abilitato."}
+                    ? "Stai solo consultando: per un cliente manda la proposta dall'area interna («Materiale e promozioni»)."
+                    : "Il tuo profilo non è ancora abilitato a mandare proposte."}
                 </p>
               ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: "14px", marginTop: "var(--space-2)", flexWrap: "wrap" }}>
-                <div style={{ display: "inline-flex", alignItems: "center", border: "var(--border-w-2) solid var(--border-strong)" }}>
-                  <button onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Diminuisci quantità" style={{ background: "none", border: "none", cursor: "pointer", padding: "12px 14px", display: "inline-flex" }}><Icon name="minus" size={15} /></button>
-                  <span style={{ minWidth: "36px", textAlign: "center", fontVariantNumeric: "tabular-nums", fontWeight: "var(--fw-bold)", fontSize: "var(--fs-base)" }}>{qty}</span>
-                  <button onClick={() => setQty(qty + 1)} aria-label="Aumenta quantità" style={{ background: "none", border: "none", cursor: "pointer", padding: "12px 14px", display: "inline-flex" }}><Icon name="plus" size={15} /></button>
+                <div className="store-sp-compra">
+                  <Quantita valore={qty} onCambia={(n) => { if (n !== qty) { setQty(n); setAggiunto(null); } }} di={p.nome} grande />
+                  <Button variant="primary" iconLeft={<Icon name="shopping-cart" size={16} />} onClick={() => {
+                    add(rigaProposta(p, variante, qty));
+                    tracciaCarrello(codiceCorrente, qty);
+                    setAggiunto({ qty, nome: variante ? `${p.nome} · ${variante.imballo}` : p.nome });
+                    setTimeout(() => conferma.current?.focus({ preventScroll: true }), 30);
+                  }}>
+                    Aggiungi alla proposta
+                  </Button>
                 </div>
-                <Button variant="primary" iconLeft={<Icon name="shopping-cart" size={16} />} onClick={() => {
-                  // Un fusto (20/60/200 L) entra come confezione intera al suo prezzo
-                  // pieno; le scatole "12×1 L" al prezzo di riga.
-                  const conf = confezioneLitri(variante);
-                  add({
-                    product_id: p.id,
-                    variant_id: variante?.id ?? null,
-                    codice: codiceCorrente,
-                    nome: variante ? `${p.nome} · ${variante.imballo}` : p.nome,
-                    imballo: variante?.imballo ?? null,
-                    prezzo: conf ? conf.totale : prezzoCorrente,
-                    immagine: p.immagine,
-                    quantita: qty,
-                  });
-                  tracciaCarrello(codiceCorrente, qty);
-                  open();
-                }}>
-                  Aggiungi alla proposta
-                </Button>
+              )}
+              {/* Niente annuncio qui: lo fa già la barra in fondo, e il fuoco arriva su questa riga. */}
+              <div ref={conferma} tabIndex={-1} className="store-sp-detto-posto">
+                {aggiunto && (
+                  <p className="store-sp-detto">
+                    <Icon name="check-circle-2" size={18} />
+                    <span>Aggiunto: {aggiunto.qty > 1 ? `${aggiunto.qty} × ` : ""}{aggiunto.nome}.</span>
+                    <button type="button" onClick={open}>Vedi la proposta</button>
+                  </p>
+                )}
               </div>
-              )}
-
-              {puoProporre && (
-                <p style={{ margin: "var(--space-2) 0 0", fontSize: "var(--fs-xs)", color: "var(--text-muted)" }}>
-                  <Icon name="check" size={13} color="var(--cra-gold)" /> Nessun pagamento online: invii una proposta d'ordine
-                  e ti confermiamo noi disponibilità e tempi via email.
-                </p>
-              )}
+              {puoProporre && <p className="store-sp-nota piccola"><Icon name="check" size={14} /> Non paghi online: ti confermiamo disponibilità e tempi.</p>}
             </div>
           </div>
         )}

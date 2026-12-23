@@ -3,7 +3,6 @@ import { Icon } from "../../components/Icon.jsx";
 import * as api from "./api.js";
 import { costruisciIndici } from "./dati.js";
 import TrovaOlio from "./TrovaOlio.jsx";
-import Ordine from "./Ordine.jsx";
 import PrezziVendita from "./PrezziVendita.jsx";
 import Listini from "./Listini.jsx";
 import "./stile.css";
@@ -14,20 +13,20 @@ const { useState, useEffect, useCallback, useMemo } = React;
    LUBRIFICANTI — «ognuno il suo banco» (proposta C, scelta il 26/11/2026).
 
    Si arriva sempre su «Trova l'olio», per tutti (scelta dell'utente, 27/11).
-   Manager, finanza e amministratore hanno in più l'Ordine (elenco a cascata,
-   suggeritore, alternative, paragone) e i Prezzi di vendita; l'amministratore
-   anche Listini e condizioni. Gli altri vedono solo i prezzi di vendita.
+   Manager, finanza e amministratore hanno in più i Prezzi di vendita;
+   l'amministratore anche Listini e condizioni. Gli altri vedono solo i prezzi di vendita.
+   Gli ordini ai fornitori non stanno più qui: li fa la sezione «Ordini ai fornitori»
+   (src/sections/ordini), che si apre a persona; «Ordina» porta lì, a chi la vede.
    `puoGestire` e `isAdmin` decidono soltanto cosa MOSTRARE: costi, condizioni,
    ordini e giacenze a chi non comanda non arrivano nemmeno, li ferma il database.
    ============================================================ */
 
 export default function Lub(props) {
-  const { puoGestire, isAdmin, setErr, fuoco } = props;
+  const { puoGestire, isAdmin, setErr, fuoco, vaiA, schedeVisibili } = props;
   const [catalogo, setCatalogo] = useState(null);
   const [acquisto, setAcquisto] = useState(null);
   const [errore, setErrore] = useState(null);
   const [pagina, setPagina] = useState("trova");
-  const [richiestaOrdine, setRichiestaOrdine] = useState(null);
 
   const carica = useCallback(async () => {
     setErrore(null);
@@ -56,14 +55,12 @@ export default function Lub(props) {
     });
   }, []);
 
-  const apriNellOrdine = useCallback((marchioId, olioId) => {
-    setRichiestaOrdine({ marchioId, olioId, quando: Date.now() });
-    setPagina("ordine");
-  }, []);
+  /* «Ordina» porta alla sezione degli ordini, sul fornitore di quel marchio: solo a chi la vede. */
+  const vedeOrdini = (schedeVisibili ?? []).some((s) => s.codice === "ordini_fornitori") && typeof vaiA === "function";
+  const apriNellOrdine = useCallback((marchioId) => vaiA("ordini_fornitori", `m=${marchioId}`), [vaiA]);
 
   const pagine = [
     { id: "trova", nome: "Trova l'olio" },
-    puoGestire && { id: "ordine", nome: "Ordine" },
     puoGestire && { id: "prezzi", nome: "Prezzi di vendita" },
     isAdmin && { id: "listini", nome: "Listini e condizioni" },
   ].filter(Boolean);
@@ -97,8 +94,7 @@ export default function Lub(props) {
         </div>
         <div className="mod-lub-striscia" />
       </header>
-      {pagina === "trova" && <TrovaOlio {...comuni} ricercaIniziale={ricerca} apriNellOrdine={puoGestire ? apriNellOrdine : null} />}
-      {pagina === "ordine" && puoGestire && <Ordine {...comuni} richiesta={richiestaOrdine} />}
+      {pagina === "trova" && <TrovaOlio {...comuni} ricercaIniziale={ricerca} apriNellOrdine={vedeOrdini ? apriNellOrdine : null} />}
       {pagina === "prezzi" && puoGestire && <PrezziVendita {...comuni} cambiaPrezzoLocale={cambiaPrezzoLocale} />}
       {pagina === "listini" && isAdmin && <Listini {...comuni} />}
     </div>

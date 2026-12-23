@@ -115,7 +115,7 @@ export function About({ onNavigate }) {
           <div style={{ maxWidth: "720px" }}>
             <Eyebrow onDark>Chi siamo</Eyebrow>
             <h1 className="cra-display" style={{ color: "var(--cra-white)", fontSize: "var(--fs-5xl)", margin: 0 }}>
-              Da oltre 30 anni<br /><span style={{ color: "var(--cra-gold)" }}>al tuo fianco</span>
+              Dal 1992<br /><span style={{ color: "var(--cra-gold)" }}>al tuo fianco</span>
             </h1>
             <p className="cra-lead" style={{ color: "var(--char-200)", maxWidth: "56ch", marginTop: "var(--space-5)" }}>
               Centro Ricambi Auto è un distributore italiano di ricambi per l&rsquo;automotive. Lavoriamo ogni giorno

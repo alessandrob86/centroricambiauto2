@@ -1,7 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { correggiCliente } from "./api.js";
-import { cambiati, citta } from "./conti.js";
+import { ZONE, cambiati, citta } from "./conti.js";
 import { Detto } from "./Detto.jsx";
 
 const { useState } = React;
@@ -10,7 +10,7 @@ const RECAPITI = [
   ["telefono", "Telefono", "tel"], ["email", "Email", "email"], ["indirizzo", "Indirizzo", "text"],
   ["cap", "CAP", "text"], ["citta", "Località", "text"], ["provincia", "Provincia", "text"],
 ];
-const CAMPI = ["ragione_sociale", "codice_cliente", "piva", ...RECAPITI.map(([k]) => k), "categoria_cliente", "documento_predefinito",
+const CAMPI = ["ragione_sociale", "codice_cliente", "piva", ...RECAPITI.map(([k]) => k), "zona", "categoria_cliente", "documento_predefinito",
   "stato", "cra_abilitata", "l2f_abilitata", "is_admin"];
 const ORIGINE = { cra: "registrato sul CRA Store", l2f: "registrato su L2F", gestionale: "dal gestionale", manuale: "aggiunto a mano" };
 const STATI = [["in_attesa", "In attesa"], ["attiva", "Attivo"], ["sospesa", "Sospeso"]];
@@ -50,7 +50,7 @@ export function Dati({ cliente, puo, isAdmin, categorie, tipiDoc, mioId, onSalva
     ["Ragione sociale", cliente.ragione_sociale], ["Codice cliente", cliente.codice_cliente], ["Partita IVA", cliente.piva],
     ["Telefono", cliente.telefono], ["Email", cliente.email],
     ["Indirizzo", [cliente.indirizzo, [cliente.cap, citta(cliente)].filter(Boolean).join(" ")].filter(Boolean).join(", ")],
-    ...(puo.gestisce ? [["Categoria prezzi", cat?.nome ?? "prezzo base"]] : []),
+    ...(puo.gestisce ? [["Zona", cliente.zona ?? "Non categorizzato"], ["Categoria prezzi", cat?.nome ?? "prezzo base"]] : []),
     ["Documento abituale", doc?.nome ?? cliente.documento_predefinito],
     ...(puo.gestisce ? [["Può entrare in", [cliente.cra_abilitata && "CRA Store", cliente.l2f_abilitata && "L2F"].filter(Boolean).join(" e ") || "nessun negozio"],
       ["Da dove arriva", ORIGINE[cliente.origine] ?? cliente.origine]] : []),
@@ -90,6 +90,13 @@ export function Dati({ cliente, puo, isAdmin, categorie, tipiDoc, mioId, onSalva
           ))}
           {puo.gestisce && (
             <React.Fragment>
+              <label className="adm-fld">
+                <span>Zona</span>
+                <select value={bozza.zona} onChange={metti("zona")}>
+                  <option value="">Non categorizzato</option>
+                  {ZONE.map((z) => <option key={z} value={z}>{z}</option>)}
+                </select>
+              </label>
               <label className="adm-fld">
                 <span>Categoria prezzi</span>
                 <select value={bozza.categoria_cliente} onChange={metti("categoria_cliente")}>

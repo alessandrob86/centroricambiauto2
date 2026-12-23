@@ -196,3 +196,6 @@ export function cambiati(prima, dopo) {
   const norma = (v) => (typeof v === "string" ? v.trim() || null : v ?? null);
   return Object.fromEntries(Object.keys(dopo).filter((k) => norma(prima[k]) !== norma(dopo[k])).map((k) => [k, norma(dopo[k])]));
 }
+
+/* Le zone del gestionale: servono a dividere il fatturato. Napoli vale per Vomero e Poggioreale. */
+export const ZONE = ["Collecchio", "Fiorenzuola", "Milano", "Napoli"];

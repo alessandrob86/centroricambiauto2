@@ -174,6 +174,7 @@ export async function createOfficina(f) {
       indirizzo: pulisci(f.indirizzo),
       provincia: pulisci(f.provincia),
       cap: pulisci(f.cap),
+      zona: pulisci(f.zona),
       categoria_cliente: pulisci(f.categoria_cliente),
       stato: "anagrafica",
       origine: "manuale",
@@ -425,7 +426,7 @@ export async function getRigheCatalogo() {
     ...(vars.data ?? []).map((v) => {
       const pa = padre[v.product_id] ?? {};
       return {
-        quale: "var", id: v.id, codice: v.codice_l2f, nome: `${pa.nome ?? "—"} · ${v.imballo}`,
+        quale: "var", id: v.id, padre: v.product_id, imballo: v.imballo, codice: v.codice_l2f, nome: `${pa.nome ?? "—"} · ${v.imballo}`,
         fonte_listino: pa.fonte_listino ?? null, marchio: pa.marchio ?? null,
         su_cra: !!pa.su_cra, su_l2f: !!pa.su_l2f, reparto: pa.reparto_cra ?? null, tags: pa.tags ?? [],
         variante: true, nascosto: !v.attivo || !pa.attivo, base: netto(v.product_variant_netto),

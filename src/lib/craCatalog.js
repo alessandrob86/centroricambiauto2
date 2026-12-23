@@ -16,7 +16,7 @@ import { supabase } from "./supabase.js";
  */
 
 /** Campi del prodotto che servono alla vetrina. */
-const CAMPI = "id, codice_l2f, nome, descrizione, reparto_cra, immagine, immagini, tags, attributi, sort_order, garanzia, scheda_tecnica_url, scheda_sicurezza_url, cra_taglia, cra_offerta_da, cra_offerta_a, cra_offerta_prezzo, cra_offerta_etichetta";
+const CAMPI = "id, codice_l2f, nome, marchio, descrizione, reparto_cra, immagine, immagini, tags, attributi, sort_order, garanzia, scheda_tecnica_url, scheda_sicurezza_url, cra_taglia, cra_offerta_da, cra_offerta_a, cra_offerta_prezzo, cra_offerta_etichetta";
 const CAMPI_VARIANTI = "product_variants(id, codice_l2f, imballo, unita_prezzo, sort_order, attivo)";
 
 /* ---------- Vetrina: misura delle schede e offerte a tempo ---------- */
@@ -165,17 +165,48 @@ export function buildTree(categorie) {
   return macros.map((m) => ({ ...m, subs: categorie.filter((c) => c.parent_id === m.id) }));
 }
 
-/** Ricerca client-side su nome, codice (prodotto e varianti), tag e attributi
- *  tecnici: case-insensitive, tutti i termini devono comparire. */
-export function matchProduct(p, query) {
-  const q = (query || "").trim().toLowerCase();
-  if (!q) return true;
+/* Testo per cercare: minuscolo e senza accenti. */
+const piano = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+/* Lo stesso senza spazi né segni: «5w30» trova «5W-30», «h 7» trova «H7». */
+const compatto = (s) => piano(s).replace(/[^a-z0-9]/g, "");
+
+/** Ricerca nel catalogo: nome, marchio, reparto, codici (anche dei formati),
+ *  tag e dati tecnici. Le parole valgono in qualunque ordine, senza accenti,
+ *  e con o senza trattini e punti. `altre`: parole in più (il nome del reparto). */
+export function matchProduct(p, query, altre = []) {
+  const parole = piano(query).split(/[\s,;]+/).filter(Boolean);
+  if (!parole.length) return true;
   const attrVals = Object.values(p.attributi ?? {})
     .filter((v) => v != null && typeof v !== "object")
     .map(String);
-  const codiciVarianti = (p.varianti ?? []).map((v) => v.codice);
-  const hay = [p.nome, p.codice, ...codiciVarianti, ...(p.tags ?? []), ...attrVals].join(" ").toLowerCase();
-  return q.split(/\s+/).every((term) => hay.includes(term));
+  const codiciVarianti = (p.varianti ?? []).flatMap((v) => [v.codice, v.imballo]);
+  const testo = [p.nome, p.marchio, p.codice, ...codiciVarianti, ...(p.tags ?? []), ...attrVals, ...altre].join(" ");
+  const hay = piano(testo), hayC = compatto(testo);
+  return parole.every((x) => hay.includes(x) || (compatto(x).length >= 2 && hayC.includes(compatto(x))));
+}
+
+/** Il prezzo di un formato come si mostra e come entra nella proposta: un fusto
+ *  (20/60/200 L) si vende intero al suo prezzo pieno; le scatole «12×1 L» e i
+ *  formati al litro al prezzo di riga. */
+export function prezzoFormato(v) {
+  const conf = confezioneLitri(v);
+  return conf ? { prezzo: conf.totale, unita: "" } : { prezzo: v?.prezzo ?? null, unita: unitaLabel(v) };
+}
+
+/** La riga da mettere nella proposta, per un prodotto e (se ne ha) un formato. */
+export function rigaProposta(p, v = null, quantita = 1) {
+  return {
+    product_id: p.id,
+    variant_id: v?.id ?? null,
+    codice: v ? v.codice : p.codice,
+    nome: v ? `${p.nome} · ${v.imballo}` : p.nome,
+    imballo: v?.imballo ?? null,
+    prezzo: v ? prezzoFormato(v).prezzo : p.prezzo,
+    /** «/L» quando il prezzo è al litro (le scatole «12×1 L»): si scrive accanto. */
+    unita: v ? prezzoFormato(v).unita : "",
+    immagine: p.immagine,
+    quantita,
+  };
 }
 
 /** Singolo prodotto per codice (pagina dettaglio #/store/<codice>).

@@ -15,8 +15,9 @@ import App from "./App.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { AuthProvider } from "./lib/auth.jsx";
 import { CartProvider } from "./lib/cart.jsx";
+import { inoltra } from "./lib/ritorno.js";
 
-ReactDOM.createRoot(document.getElementById("cra-root")).render(
+if (!inoltra()) ReactDOM.createRoot(document.getElementById("cra-root")).render(
   <ErrorBoundary>
     <AuthProvider>
       <CartProvider>
