@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase.js";
+import { periodo, annoPeso } from "./conti.js";
 
 /* Le chiamate di «Andamento». Le tabelle non si leggono mai direttamente: il
    database risponde solo da queste funzioni, e ognuna ricontrolla chi chiede e
@@ -26,11 +27,23 @@ export const entra = async (parola) => { await chiama("and_entra", { p_parola: p
 export const esci = () => chiama("and_esci");
 export const resta = () => chiama("and_resta");
 
-export const riepilogo = ({ anno, mese, zona, agente }) => chiama("and_riepilogo", { p_anno: anno ?? null, p_zona: zona || null, p_agente: agente || null, p_mese: mese || null });
-const elenco = ({ anno, mese, zona, agente }) => chiama("and_clienti", { p_anno: anno, p_zona: zona || null, p_agente: agente || null, p_mese: mese || null });
+/** I mesi caricati, di tutti gli anni: servono a scegliere il periodo. */
+export const mesi = () => chiama("and_mesi");
+export const riepilogo = ({ anno, zona, agente }) => chiama("and_riepilogo", { p_anno: anno ?? null, p_zona: zona || null, p_agente: agente || null, p_mese: null });
+/** I numeri da mostrare: di un anno, o dei mesi scelti (`filtri.da`). Nel periodo arrivano insieme anche i clienti. */
+export async function numeri(filtri, caricati) {
+  if (!filtri.da) return riepilogo(filtri);
+  const p = periodo(caricati, filtri), anno_peso = annoPeso(caricati, p.a);
+  const d = await chiama("and_periodo", { p_mesi: p.mesi, p_ora: p.ora, p_prima: p.prima, p_anno_peso: anno_peso, p_zona: filtri.zona || null, p_agente: filtri.agente || null });
+  return { ...d, periodo: p, anno: Math.floor(p.a / 100), anno_peso, anni: [], incompleti: p.incompleti };
+}
+/** I clienti di quei numeri. */
+export const suoiClienti = async (d, filtri) => d.clienti ?? (d.anno ? clienti({ ...filtri, anno: d.anno, anni: d.anni }) : []);
+
+const elenco = ({ anno, zona, agente }) => chiama("and_clienti", { p_anno: anno, p_zona: zona || null, p_agente: agente || null, p_mese: null });
 /** I clienti dell'anno. Se l'anno prima è caricato (`anni`), `prima_anno` è quanto hanno comprato in tutto quell'anno. */
-export async function clienti({ anni, ...f }) {
-  const [lista, prima] = await Promise.all([elenco(f), anni?.includes(f.anno - 1) ? elenco({ ...f, anno: f.anno - 1, mese: null }) : null]);
+async function clienti({ anni, ...f }) {
+  const [lista, prima] = await Promise.all([elenco(f), anni?.includes(f.anno - 1) ? elenco({ ...f, anno: f.anno - 1 }) : null]);
   if (!prima) return lista;
   const di = new Map(prima.map((c) => [c.codice, Number(c.ora) || 0]));
   return lista.map((c) => ({ ...c, prima_anno: di.get(c.codice) ?? 0 }));

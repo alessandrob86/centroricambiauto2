@@ -2,9 +2,13 @@ import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { AreaChiusa } from "./api.js";
 import { MESI, MESI_CORTI } from "./leggi.js";
-import { euro, euroCorto, tacche, variazione } from "./conti.js";
+import { euro, euroCorto, tacche, variazione, righePeriodo, nomePeriodo } from "./conti.js";
 
 const { useState, useEffect, useRef, useCallback, useContext } = React;
+
+/** Si sta guardando un periodo e non un anno? Cambiano solo alcune parole: chi in tre mesi ha comprato e nei tre
+ *  prima no non è un cliente «nuovo», e chi non ha comprato in quei mesi può averlo fatto dopo. */
+export const NelPeriodo = React.createContext(false);
 
 /** Come si richiude l'area da qualunque punto: la passa index.jsx. */
 export const Porta = React.createContext(() => {});
@@ -61,7 +65,7 @@ export function Guasto({ testo, riprova }) {
 
 /** «▲ +12%»: la freccia e il segno dicono la stessa cosa del colore. */
 export function Freccia({ ora, prima, grande = false }) {
-  const v = variazione(ora, prima);
+  const v = variazione(ora, prima, useContext(NelPeriodo) ? "da zero" : undefined);
   if (!v) return null;
   return (
     <span className={`and-freccia ${v.verso}${grande ? " grande" : ""}`}>
@@ -72,75 +76,95 @@ export function Freccia({ ora, prima, grande = false }) {
 
 /** L'etichetta su chi va ripreso: rossa se non compra più, gialla se compra molto meno. */
 export function Segno({ gruppo }) {
-  if (gruppo === "fermi") return <em className="and-segno fermi"><Icon name="triangle-alert" size={14} /> Non compra più</em>;
-  if (gruppo === "calo") return <em className="and-segno calo"><Icon name="alert-circle" size={14} /> Compra molto meno</em>;
+  const p = useContext(NelPeriodo);
+  if (gruppo === "fermi") return <em className="and-segno fermi"><Icon name="triangle-alert" size={14} /> {p ? "Non ha comprato" : "Non compra più"}</em>;
+  if (gruppo === "calo") return <em className="and-segno calo"><Icon name="alert-circle" size={14} /> {p ? "Molto meno di prima" : "Compra molto meno"}</em>;
   return null;
 }
 
 /* ---------- i mesi: quest'anno accanto all'anno prima ---------- */
-export function GraficoMesi({ mesi, anno, titolo = "Mese per mese" }) {
+export function GraficoMesi({ mesi, anno }) {
+  const per = new Map(mesi.map((x) => [x.m, x]));
+  const righe = MESI.map((nome, i) => ({ id: i, nome, corto: MESI_CORTI[i], ora: per.get(i + 1)?.ora ?? null, prima: per.get(i + 1)?.prima ?? null, quandoOra: anno, quandoPrima: anno - 1 }));
+  return <Grafico righe={righe} nomi={[anno, anno - 1]} />;
+}
+
+/** Le colonne. `righe`: [{ id, nome, corto, ora, prima }]; `nomi`: come si chiamano le due serie.
+ *  `fila`: una colonna sola per mese, in ordine di tempo (il periodo prima e poi quello scelto). */
+export function Grafico({ righe, nomi, fila = false, titolo = "Mese per mese" }) {
   const [attivo, setAttivo] = useState(null);
   const [tabella, setTabella] = useState(false);
-  const per = new Map(mesi.map((x) => [x.m, x]));
-  const righe = MESI.map((nome, i) => ({ nome, corto: MESI_CORTI[i], ora: per.get(i + 1)?.ora ?? null, prima: per.get(i + 1)?.prima ?? null }));
-  const haPrima = righe.some((r) => r.prima != null);
+  const n = righe.length, haPrima = righe.some((r) => r.prima != null);
   const t = tacche(Math.max(0, ...righe.flatMap((r) => [Number(r.ora) || 0, Number(r.prima) || 0])));
   const cima = t[t.length - 1] || 1;
   const alto = (v) => `${Math.max(0, ((Number(v) || 0) / cima) * 100)}%`;
-  const a = attivo == null ? null : righe[attivo];
+  const a = attivo == null ? null : righe[attivo], dove = attivo == null ? 0 : (attivo + 0.5) / n;
   /* Sul telefono le colonne sono strette: basta scorrere il dito sul grafico. */
-  const segui = (e) => { const q = e.currentTarget.getBoundingClientRect(); setAttivo(Math.min(11, Math.max(0, Math.floor(((e.clientX - q.left) / q.width) * 12)))); };
+  const segui = (e) => { const q = e.currentTarget.getBoundingClientRect(); setAttivo(Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - q.left) / q.width) * n)))); };
+  const quadratino = (r) => <i className={r.ora != null ? "ora" : "prima"} />;
   return (
     <section className="and-scheda and-grafico">
       <header className="and-testa">
         <h2>{titolo}</h2>
         <ul className="and-legenda">
-          <li><i className="ora" /> {anno}</li>
-          {haPrima && <li><i className="prima" /> {anno - 1}</li>}
+          <li><i className="ora" /> {nomi[0]}</li>
+          {haPrima && <li><i className="prima" /> {nomi[1]}</li>}
         </ul>
         <button type="button" className="and-btn leggero piccolo" aria-pressed={tabella} onClick={() => setTabella(!tabella)}>{tabella ? "Vedi il grafico" : "Vedi la tabella"}</button>
       </header>
       {tabella ? (
         <div className="and-scorri">
           <table className="and-tabella">
-            <thead><tr><th scope="col">Mese</th><th scope="col" className="num">{anno}</th>{haPrima && <><th scope="col" className="num">{anno - 1}</th><th scope="col" className="num">Differenza</th></>}</tr></thead>
+            {fila ? <thead><tr><th scope="col">Mese</th><th scope="col" className="num">Fatturato</th></tr></thead>
+              : <thead><tr><th scope="col">Mese</th><th scope="col" className="num">{nomi[0]}</th>{haPrima && <><th scope="col" className="num">{nomi[1]}</th><th scope="col" className="num">Differenza</th></>}</tr></thead>}
             <tbody>
-              {righe.filter((r) => r.ora != null || r.prima != null).map((r) => (
-                <tr key={r.nome}><th scope="row">{r.nome}</th><td className="num">{r.ora == null ? "—" : euro(r.ora)}</td>
+              {righe.filter((r) => r.ora != null || r.prima != null).map((r) => (fila ? (
+                <tr key={r.id}><th scope="row"><span className="and-legenda">{quadratino(r)} {r.nome}</span></th><td className="num">{euro(r.ora ?? r.prima)}</td></tr>
+              ) : (
+                <tr key={r.id}><th scope="row">{r.nome}</th><td className="num">{r.ora == null ? "—" : euro(r.ora)}</td>
                   {haPrima && <><td className="num">{r.prima == null ? "—" : euro(r.prima)}</td><td className="num">{r.ora != null && r.prima != null ? <Freccia ora={r.ora} prima={r.prima} /> : "—"}</td></>}</tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>
       ) : (
-        <div className="and-plot" onPointerLeave={() => setAttivo(null)}>
+        <div className={`and-plot${n <= 8 ? " poche" : ""}`} onPointerLeave={() => setAttivo(null)}>
           <div className="and-assi" aria-hidden="true">
             {t.map((v) => <div key={v} style={{ bottom: alto(v) }}><span>{euroCorto(v)}</span></div>)}
           </div>
-          <div className="and-colonne" onPointerMove={segui}>
+          <div className="and-colonne" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} onPointerMove={segui}>
             {righe.map((r, i) => (
-              <button key={r.nome} type="button" className={`and-colonna${attivo === i ? " on" : ""}`} onFocus={() => setAttivo(i)} onBlur={() => setAttivo(null)} onClick={() => setAttivo(i)}
-                aria-label={`${r.nome}: ${r.ora == null ? "nessun dato" : euro(r.ora)} nel ${anno}${r.prima != null ? `, ${euro(r.prima)} nel ${anno - 1}` : ""}`}>
+              <button key={r.id} type="button" className={`and-colonna${attivo === i ? " on" : ""}`} onFocus={() => setAttivo(i)} onBlur={() => setAttivo(null)} onClick={() => setAttivo(i)}
+                aria-label={fila ? `${r.nome}: ${euro(r.ora ?? r.prima)}` : `${r.nome}: ${r.ora == null ? "nessun dato" : euro(r.ora)}${r.quandoOra ? ` nel ${r.quandoOra}` : ""}${r.prima != null ? `, ${euro(r.prima)} ${r.quandoOra ? "nel" : "a"} ${String(r.quandoPrima).toLowerCase()}` : ""}`}>
                 <span className="barre">
-                  {haPrima && <i className="prima" style={{ height: alto(r.prima) }} />}
-                  <i className="ora" style={{ height: alto(r.ora) }} />
+                  {haPrima && !(fila && r.prima == null) && <i className="prima" style={{ height: alto(r.prima) }} />}
+                  {!(fila && r.ora == null) && <i className="ora" style={{ height: alto(r.ora) }} />}
                 </span>
                 <span className="mese" aria-hidden="true">{r.corto[0]}<b>{r.corto.slice(1)}</b></span>
               </button>
             ))}
           </div>
           {a && (a.ora != null || a.prima != null) && (
-            <div className={`and-lettura${attivo > 7 ? " destra" : attivo > 3 ? " centro" : ""}`} aria-hidden="true">
+            <div className={`and-lettura${dove > 0.66 ? " destra" : dove > 0.33 ? " centro" : ""}`} aria-hidden="true">
               <strong>{a.nome}</strong>
-              <span><i className="ora" /><b>{a.ora == null ? "—" : euro(a.ora)}</b> {anno}</span>
-              {a.prima != null && <span><i className="prima" /><b>{euro(a.prima)}</b> {anno - 1}</span>}
-              {a.ora != null && a.prima != null && <Freccia ora={a.ora} prima={a.prima} />}
+              {fila ? <span>{quadratino(a)}<b>{euro(a.ora ?? a.prima)}</b></span> : (
+                <>
+                  <span><i className="ora" /><b>{a.ora == null ? "—" : euro(a.ora)}</b> {a.quandoOra}</span>
+                  {a.prima != null && <span><i className="prima" /><b>{euro(a.prima)}</b> {a.quandoPrima}</span>}
+                  {a.ora != null && a.prima != null && <Freccia ora={a.ora} prima={a.prima} />}
+                </>
+              )}
             </div>
           )}
         </div>
       )}
     </section>
   );
+}
+
+/** Il grafico di un periodo: `somme` = [{ q, v }] di tutti i mesi che servono. */
+export function GraficoPeriodo({ somme, p }) {
+  return <Grafico righe={righePeriodo(somme, p)} nomi={[nomePeriodo(p.mesi), nomePeriodo(p.contro === "anno" ? p.mesi.map((q) => q - 100) : p.prima)]} fila={p.contro !== "anno"} />;
 }
 
 /* ---------- una classifica con le barre: filiali, rappresentanti ---------- */

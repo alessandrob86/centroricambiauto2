@@ -10,6 +10,7 @@ import Clienti from "./Clienti.jsx";
 import Cliente from "./Cliente.jsx";
 import Carica from "./Carica.jsx";
 import Accessi from "./Accessi.jsx";
+import { TUTTO } from "./Periodo.jsx";
 import "./stile.css";
 
 const { useState, useEffect, useCallback, useRef } = React;
@@ -141,10 +142,13 @@ function PrimaVolta({ onFatto }) {
 }
 
 /* ---------- dentro ---------- */
+/* `contro`: con che cosa si confronta un periodo, i mesi subito prima o gli stessi dell'anno prima. */
+const NIENTE = { ...TUTTO, anno: null, contro: "prima", zona: "", agente: "" };
+
 function Dentro({ stato, chiudi, onNavigate, tab }) {
   const admin = stato.ruolo === "admin";
   const { dipendente } = useAuth();
-  const [filtri, setFiltri] = useState({ anno: null, mese: "", zona: "", agente: "" });
+  const [filtri, setFiltri] = useState(NIENTE);
   /* Chi vede tutto ma segue anche dei clienti suoi: { id, nome }. null = non ne segue; undefined = sto chiedendo. */
   const [mio, setMio] = useState(stato.vede_tutto && dipendente?.id ? undefined : null);
   useEffect(() => {
@@ -160,6 +164,13 @@ function Dentro({ stato, chiudi, onNavigate, tab }) {
   const [vista, setVista] = useState({ scelto: "tutti", ordine: "tanto" });   // quali clienti si guardano nell'elenco
   const [versione, setVersione] = useState(0);      // cresce quando si caricano dati nuovi
   useSorveglia(chiudi);
+  /* I mesi fra cui si può scegliere. Se non si riesce a saperli, si guarda l'anno intero come sempre. */
+  const [caricati, setCaricati] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    api.mesi().then((m) => { if (vivo) setCaricati(m ?? []); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [versione]);
 
   const [pagina, codice] = String(tab ?? "").split("/");
   const pagine = [
@@ -169,7 +180,7 @@ function Dentro({ stato, chiudi, onNavigate, tab }) {
   ];
   const qui = pagine.some((p) => p.id === pagina) ? pagina : "";
   const vai = (id) => onNavigate(id ? `andamento/${id}` : "andamento");
-  const comuni = { filtri, setFiltri, vista, setVista, versione, vedeTutto: stato.vede_tutto, mio, admin, vai };
+  const comuni = { filtri, setFiltri, caricati, vista, setVista, versione, vedeTutto: stato.vede_tutto, mio, admin, vai };
 
   return (
     <section className="and-radice">
@@ -186,7 +197,7 @@ function Dentro({ stato, chiudi, onNavigate, tab }) {
         {mio === undefined && qui !== "accessi" && qui !== "carica" && <Attesa />}
         {mio !== undefined && qui === "" && <Quadro {...comuni} />}
         {mio !== undefined && qui === "clienti" && (codice ? <Cliente codice={codice} {...comuni} /> : <Clienti {...comuni} />)}
-        {qui === "carica" && <Carica {...comuni} onCaricato={() => { setVersione((v) => v + 1); setFiltri({ anno: null, mese: "", zona: "", agente: "" }); }} />}
+        {qui === "carica" && <Carica {...comuni} onCaricato={() => { setVersione((v) => v + 1); setFiltri(NIENTE); }} />}
         {qui === "accessi" && <Accessi />}
       </Container>
     </section>
