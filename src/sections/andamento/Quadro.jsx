@@ -4,6 +4,8 @@ import * as api from "./api.js";
 import { euro, conta, parole, classifica, giorno, nomeMesi, nonFiniti, conGruppo, daRiprendere, MINIMO } from "./conti.js";
 import { useDati, Attesa, Guasto, Freccia, Segno, GraficoMesi, GraficoPeriodo, Barre, NelPeriodo } from "./comuni.jsx";
 import Periodo, { TUTTO } from "./Periodo.jsx";
+import Scarica from "./Scarica.jsx";
+import { foglioQuadro } from "./foglio.js";
 
 /* I filtri stanno sopra a tutto quello che comandano: prima quando, poi chi. */
 export function Filtri({ dati, filtri, setFiltri, caricati, vedeTutto, agenti, mio }) {
@@ -85,6 +87,8 @@ export default function Quadro({ filtri, setFiltri, caricati, setVista, versione
   return (
     <NelPeriodo.Provider value={!!p}><div className={`and-pagina${carica ? " aggiorno" : ""}`} aria-busy={carica}>
       <Filtri dati={d} filtri={filtri} setFiltri={setFiltri} caricati={caricati} vedeTutto={vedeTutto} agenti={agenti} mio={mio} />
+      <Scarica pronto={!carica && !elenco.carica && !elenco.errore && !!elenco.dati}
+        foglio={() => foglioQuadro({ d, clienti, filtri, vedeTutto, agenti, mio, titolo: vedeTutto && !(mio && filtri.agente === mio.id) ? "Andamento" : "I miei numeri" })} />
 
       <div className="and-numeri">
         <section className="and-scheda and-numero primo">

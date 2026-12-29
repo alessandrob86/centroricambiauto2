@@ -4,6 +4,8 @@ import * as api from "./api.js";
 import { euro, conta, cerca, conGruppo, GRUPPI, GRUPPI_PERIODO, MINIMO, parole, meseAnno } from "./conti.js";
 import { useDati, Attesa, Guasto, Freccia, Segno, NelPeriodo } from "./comuni.jsx";
 import { Filtri, useAgenti, chiaviDi } from "./Quadro.jsx";
+import Scarica from "./Scarica.jsx";
+import { foglioClienti } from "./foglio.js";
 
 const { useState, useMemo } = React;
 const PER_VOLTA = 50;
@@ -52,7 +54,8 @@ export default function Clienti({ filtri, setFiltri, caricati, vista, setVista, 
   if (!d) return <Attesa testo="Carico i clienti…" />;
   if (!d.anno) return <div className="and-scheda and-vuoto"><strong>Non ci sono ancora dati.</strong></div>;
   const azzera = (f) => (x) => { f(x); setQuanti(PER_VOLTA); };
-  const dette = parole(d), spiega = (d.periodo ? spiegaPeriodo(dette) : SPIEGA)[scelto];
+  const dette = parole(d), spiega = (d.periodo ? spiegaPeriodo(dette) : SPIEGA)[scelto], gruppi = d.periodo ? GRUPPI_PERIODO : GRUPPI;
+  const foglio = () => foglioClienti({ d, trovati, filtri, vedeTutto, agenti, mio, quali: scelto === "tutti" ? null : gruppi.find((g) => g.id === scelto).nome, spiega, testo, ordine: ORDINI[ordine].nome });
 
   return (
     <NelPeriodo.Provider value={!!d.periodo}><div className={`and-pagina${carica ? " aggiorno" : ""}`} aria-busy={carica}>
@@ -63,13 +66,14 @@ export default function Clienti({ filtri, setFiltri, caricati, vista, setVista, 
           <input type="search" className="and-campo" value={testo} onChange={(e) => azzera(setTesto)(e.target.value)} placeholder="Nome, codice o città" aria-label="Cerca un cliente" />
         </div>
         <div className="and-gruppi" role="group" aria-label="Quali clienti">
-          {(d.periodo ? GRUPPI_PERIODO : GRUPPI).filter((g) => g.id === "tutti" || g.id === scelto || conteggi[g.id]).map((g) => (
+          {gruppi.filter((g) => g.id === "tutti" || g.id === scelto || conteggi[g.id]).map((g) => (
             <button key={g.id} type="button" className={`${g.id}${scelto === g.id ? " on" : ""}`} aria-pressed={scelto === g.id} onClick={() => azzera(setScelto)(g.id)}>{g.nome} <b>{conta(conteggi[g.id] ?? 0)}</b></button>
           ))}
         </div>
         {spiega && <p className="and-nota">{spiega}</p>}
         <div className="and-riga-ordine">
           <span role="status">{trovati.length === 1 ? "1 cliente" : `${conta(trovati.length)} clienti`}</span>
+          <Scarica pronto={!carica && trovati.length > 0} foglio={foglio} />
           <label>Ordina per <select className="and-campo" value={ordine} onChange={(e) => azzera(setOrdine)(e.target.value)}>{Object.entries(ORDINI).map(([k, o]) => <option key={k} value={k}>{o.nome}</option>)}</select></label>
         </div>
         {!trovati.length && <p className="and-vuoto">{lista.length ? "Nessun cliente trovato." : filtri.da || filtri.zona || filtri.agente ? "Nessun cliente con questi filtri." : "Non hai ancora clienti assegnati."}</p>}

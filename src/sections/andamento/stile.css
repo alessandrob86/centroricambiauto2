@@ -70,6 +70,21 @@ body:has(.and-radice) :is(.dip-camp-btn, .dip-feed-btn) { display: none; }
 /* porta */
 .and-ingresso { max-width: 440px; margin: 28px auto; display: flex; flex-direction: column; gap: 16px; padding: 28px 24px; }
 .and-ingresso h1 { font-size: 24px; font-weight: 800; color: var(--text-strong); }
+.and-tocca { padding: 12px 16px; line-height: 1.2; }
+.and-tocca svg, .and-proposta > svg { flex: none; }
+.and-oppure { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 15px; }
+.and-oppure::before, .and-oppure::after { content: ""; flex: 1; border-top: 1px solid var(--border-strong, #c5ccc8); }
+.and-proposta { display: flex; gap: 16px; margin-top: 14px; }
+.and-proposta h2 { margin-bottom: 4px; font-size: 18px; font-weight: 800; line-height: 1.25; color: var(--text-strong); text-wrap: balance; }
+.and-proposta > div { min-width: 0; }
+.and-riga { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.and-riga .and-errore { flex: 1 0 100%; order: 1; }
+.and-fatta { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #1f4f2b; font-weight: 700; }
+.and-fatta svg { flex: none; }
+.and-senza { margin-top: 16px; }
+.and-dispositivi li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #eceeed; }
+.and-dispositivi small { display: block; font-size: 14px; color: var(--text-muted); }
+.and-stato .and-btn { display: flex; margin-top: 6px; }
 .and-lucchetto { width: 56px; height: 56px; border-radius: 50%; background: var(--cra-charcoal); display: inline-flex; align-items: center; justify-content: center; }
 
 /* numeri grandi */
@@ -88,6 +103,13 @@ body:has(.and-radice) :is(.dip-camp-btn, .dip-feed-btn) { display: none; }
 .and-freccia.su { color: var(--and-su, #1f6b33); }
 .and-freccia.giu { color: var(--and-giu, #a82c2a); }
 .and-freccia.grande { font-size: 18px; }
+
+/* scaricare quello che si vede */
+.and-scarica { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.and-scarica > span { display: inline-flex; align-items: center; gap: 7px; margin-right: 4px; font-size: 15px; font-weight: 700; color: var(--text-strong); }
+.and-scarica .and-btn { min-width: 84px; }
+@media (max-width: 380px) { .and-scarica .and-btn { min-width: 0; padding: 9px 13px; } }
+.and-scarica .and-errore { flex: 1 0 100%; font-size: 15px; }
 
 /* titolo di una scheda */
 .and-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }

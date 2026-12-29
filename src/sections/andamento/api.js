@@ -25,6 +25,15 @@ export const stato = () => chiama("and_stato");
 /** Il database non dice se la password è giusta (chi attacca ne approfitterebbe): si guarda subito dopo com'è lo stato. */
 export const entra = async (parola) => { await chiama("and_entra", { p_parola: parola }); return stato(); };
 export const esci = () => chiama("and_esci");
+/* Rientrare con l'impronta o Face ID. La firma del telefono la controlla la funzione sul server, non questa pagina. */
+export const improntaInizia = (cosa) => chiama("and_impronta_inizia", { p_cosa: cosa, p_sito: window.location.hostname });
+export async function improntaControlla(corpo) {
+  const { data, error } = await supabase.functions.invoke("andamento-impronta", { body: corpo });
+  return !error && data?.ok === true;
+}
+export const impronte = () => chiama("and_impronte_elenco");
+export const improntaTogli = (id) => chiama("and_impronta_togli", { p_id: id });
+export const impronteTogli = (dipendente) => chiama("and_impronte_togli", { p_dipendente: dipendente });
 export const resta = () => chiama("and_resta");
 
 /** I mesi caricati, di tutti gli anni: servono a scegliere il periodo. */

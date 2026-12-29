@@ -11,6 +11,8 @@ import Cliente from "./Cliente.jsx";
 import Carica from "./Carica.jsx";
 import Accessi from "./Accessi.jsx";
 import { TUTTO } from "./Periodo.jsx";
+import { useSenzaPassword, Proposta, SenzaPassword } from "./Impronta.jsx";
+import { dispositivo } from "./impronta.js";
 import "./stile.css";
 
 const { useState, useEffect, useCallback, useRef } = React;
@@ -65,8 +67,8 @@ export default function Andamento({ onNavigate, tab, nonAncora }) {
     );
   }
   if (stato.prima_volta) return <Cornice><PrimaVolta user={user} onFatto={aperto} /></Cornice>;
-  if (!stato.aperta) return <Cornice><Ingresso stato={stato} motivo={motivo} onAperta={aperto} /></Cornice>;
-  return <Porta.Provider value={chiudi}><Dentro stato={stato} chiudi={chiudi} onNavigate={onNavigate} tab={tab} /></Porta.Provider>;
+  if (!stato.aperta) return <Cornice><Ingresso utente={user.id} stato={stato} motivo={motivo} onAperta={aperto} /></Cornice>;
+  return <Porta.Provider value={chiudi}><Dentro utente={user.id} stato={stato} chiudi={chiudi} onNavigate={onNavigate} tab={tab} /></Porta.Provider>;
 }
 
 function Cornice({ children }) {
@@ -74,11 +76,17 @@ function Cornice({ children }) {
 }
 
 /* ---------- la porta ---------- */
-function Ingresso({ stato, motivo, onAperta }) {
+function Ingresso({ utente, stato, motivo, onAperta }) {
   const [parola, setParola] = useState("");
   const [detto, setDetto] = useState(null);
   const [fino, setFino] = useState(stato.bloccata_fino);
   const [occupato, setOccupato] = useState(false);
+  const senza = useSenzaPassword(utente, !!stato.bloccata_fino), come = dispositivo().come;
+  const riconosci = async () => {
+    setOccupato("senza"); setDetto(null);
+    try { const s = await senza.prova(); if (s) { onAperta(s); return; } } catch (x) { setDetto(x.message); }
+    setOccupato(false);
+  };
   const manda = async (e) => {
     e.preventDefault();
     if (!parola || occupato) return;
@@ -100,10 +108,18 @@ function Ingresso({ stato, motivo, onAperta }) {
         <p role="alert">Troppi tentativi sbagliati. Riprova dopo le {ora(fino)}, oppure chiedi all'amministratore di sbloccarti.</p>
       ) : (
         <>
-          <p>{motivo && motivo !== "uscito" ? "L'area si è chiusa da sola. Scrivi di nuovo la password." : "Scrivi la password di Andamento. È diversa da quella con cui entri."}</p>
-          <CampoPassword id="and-parola" etichetta="Password" valore={parola} onCambia={setParola} autoFocus />
+          {senza.pronta ? (
+            <>
+              {motivo && motivo !== "uscito" && <p>L'area si è chiusa da sola.</p>}
+              <button type="button" className="and-btn pieno grande and-tocca" disabled={!!occupato} onClick={riconosci}><Icon name="fingerprint" size={24} /> {occupato === "senza" ? "Un momento…" : `Entra con ${come}`}</button>
+              <p className="and-oppure">oppure scrivi la password</p>
+            </>
+          ) : (
+            <p>{senza.spentaQui ? `Scrivi la password. Poi, da dentro, puoi riattivare ${come}.` : motivo && motivo !== "uscito" ? "L'area si è chiusa da sola. Scrivi di nuovo la password." : "Scrivi la password di Andamento. È diversa da quella con cui entri."}</p>
+          )}
+          <CampoPassword id="and-parola" etichetta="Password" valore={parola} onCambia={setParola} autoFocus={!senza.pronta} />
           {detto && <p className="and-errore" role="alert"><Icon name="alert-circle" size={15} /> {detto}</p>}
-          <button type="submit" className="and-btn pieno" disabled={!parola || occupato}>{occupato ? "Controllo…" : "Entra"}</button>
+          <button type="submit" className={`and-btn${senza.pronta ? "" : " pieno"}`} disabled={!parola || !!occupato}>{occupato === true ? "Controllo…" : "Entra"}</button>
         </>
       )}
     </form>
@@ -145,7 +161,7 @@ function PrimaVolta({ onFatto }) {
 /* `contro`: con che cosa si confronta un periodo, i mesi subito prima o gli stessi dell'anno prima. */
 const NIENTE = { ...TUTTO, anno: null, contro: "prima", zona: "", agente: "" };
 
-function Dentro({ stato, chiudi, onNavigate, tab }) {
+function Dentro({ utente, stato, chiudi, onNavigate, tab }) {
   const admin = stato.ruolo === "admin";
   const { dipendente } = useAuth();
   const [filtri, setFiltri] = useState(NIENTE);
@@ -194,11 +210,13 @@ function Dentro({ stato, chiudi, onNavigate, tab }) {
             {pagine.map((p) => <button key={p.id} type="button" className={qui === p.id ? "on" : ""} aria-current={qui === p.id ? "page" : undefined} onClick={() => vai(p.id)}>{p.nome}</button>)}
           </nav>
         </header>
+        <Proposta utente={utente} />
         {mio === undefined && qui !== "accessi" && qui !== "carica" && <Attesa />}
         {mio !== undefined && qui === "" && <Quadro {...comuni} />}
         {mio !== undefined && qui === "clienti" && (codice ? <Cliente codice={codice} {...comuni} /> : <Clienti {...comuni} />)}
         {qui === "carica" && <Carica {...comuni} onCaricato={() => { setVersione((v) => v + 1); setFiltri(NIENTE); }} />}
         {qui === "accessi" && <Accessi />}
+        <SenzaPassword utente={utente} />
       </Container>
     </section>
   );

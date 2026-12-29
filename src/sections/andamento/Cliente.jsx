@@ -4,6 +4,8 @@ import * as api from "./api.js";
 import { euro, conta, controChe, senzaConfronto, perAnno, sommaMesi, comeVa, meseAnno, periodo, annoPeso, clientePeriodo, parole, nonFiniti } from "./conti.js";
 import Codici from "./Codici.jsx";
 import Periodo from "./Periodo.jsx";
+import Scarica from "./Scarica.jsx";
+import { foglioCliente, foglioClientePeriodo } from "./foglio.js";
 import { useDati, Attesa, Guasto, Freccia, Segno, GraficoMesi, GraficoPeriodo, Barre, NelPeriodo } from "./comuni.jsx";
 
 const { useState, useMemo } = React;
@@ -53,12 +55,14 @@ export default function Cliente({ codice, versione, admin, vai, caricati, filtri
       {!a ? <div className="and-scheda and-vuoto"><strong>Per questo cliente non ci sono ancora importi.</strong></div> : (
         <>
           <Periodo caricati={caricati} filtri={filtri} setFiltri={setFiltri} />
+          {p && <Scarica foglio={() => foglioClientePeriodo({ c, suo, p, dette })} />}
           {p ? <NeiMesi suo={suo} p={p} dette={dette} /> : <>
           {anni.length > 1 && (
             <div className="and-gruppi" role="group" aria-label="Anno">
               {anni.map((x) => <button key={x.anno} type="button" className={x === a ? "on" : ""} aria-pressed={x === a} onClick={() => setScelto(x.anno)}>{x.anno}</button>)}
             </div>
           )}
+          <Scarica foglio={() => foglioCliente({ c, a, ora, eraNumero, k, mesi, conFatturato, va })} />
           <div className="and-numeri">
             <section className="and-scheda and-numero primo">
               <h2>Fatturato {a.anno}</h2>

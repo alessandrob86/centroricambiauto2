@@ -10,7 +10,7 @@ import {
   Save, Pencil, Plus, Minus, Trash2, ImagePlus, RefreshCw,
   AlertCircle, CheckCircle2, Lock, Building2, History, Download,
   ExternalLink, Search, Tag, Megaphone, Bell, Info, TriangleAlert, Paperclip,
-  Copy, Link2, Link2Off, Lightbulb, Package, Table2, ToggleRight,
+  Copy, Link2, Link2Off, Lightbulb, Package, Table2, ToggleRight, Fingerprint,
 } from "lucide-react";
 
 /* Lucide icons keyed by the kebab-case names used across the kit. */
@@ -26,6 +26,7 @@ const ICONS = {
   wrench: Wrench,
   "key-round": KeyRound,
   copy: Copy,
+  fingerprint: Fingerprint,
   link: Link2,
   unlink: Link2Off,
   "plug-zap": PlugZap,

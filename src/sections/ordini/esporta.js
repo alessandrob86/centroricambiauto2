@@ -45,7 +45,7 @@ export function nomeFile(titolo) {
 }
 
 /* Scarica i byte come file: Blob + link, poi libera l'indirizzo temporaneo. */
-function scarica(byte, nome, tipo) {
+export function scarica(byte, nome, tipo) {
   const url = URL.createObjectURL(new Blob([byte], { type: tipo }));
   const a = document.createElement("a");
   a.href = url;
@@ -67,7 +67,7 @@ const num = (x, max = 0, min = 0) =>
   !èNumero(x) ? "—" : Number(x).toLocaleString("it-IT", { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: "always" }).replace(/[\u00A0\u202F\u2009]/g, " ");
 
 /* Nel PDF il font standard ha solo i caratteri latini: virgolette e simboli strani si semplificano. */
-function pdfTesto(t) {
+export function pdfTesto(t) {
   return String(t ?? "")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
@@ -77,7 +77,7 @@ function pdfTesto(t) {
 
 /* ---------- Excel: attrezzi comuni ---------- */
 
-async function nuovoLibro() {
+export async function nuovoLibro() {
   const m = await import("exceljs");
   const ExcelJS = m.default ?? m;
   const wb = new ExcelJS.Workbook();
@@ -207,7 +207,7 @@ const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 1
 
 let logoInCache = null;
 /* Il logo come dataURL; se non si carica, il PDF esce senza. */
-function caricaLogo() {
+export function caricaLogo() {
   if (!logoInCache) {
     logoInCache = (async () => {
       try {
