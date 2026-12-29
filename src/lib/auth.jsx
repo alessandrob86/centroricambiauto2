@@ -98,8 +98,8 @@ export const AuthProvider = ({ children }) => {
     // I dati officina viaggiano nei user_metadata: un trigger DB crea la riga
     // officine (stato 'in_attesa') alla creazione utente, senza problemi di RLS.
     // origine:'cra' fa sì che all'attivazione si accenda cra_abilitata.
-    // `invito`: se c'è un codice valido il trigger aggancia la registrazione
-    // alla scheda giusta invece di crearne una nuova. Prima quel mestiere lo
+    // `invito`: senza un codice valido il database rifiuta la registrazione.
+    // Con il codice la aggancia alla scheda giusta. Prima quel mestiere lo
     // faceva la partita IVA, che però è un dato pubblico: bastava conoscerla
     // per prendersi l'anagrafica di un cliente vero.
     const { data, error } = await supabase.auth.signUp({
@@ -117,7 +117,10 @@ export const AuthProvider = ({ children }) => {
         },
       },
     });
-    if (error) return { error: error.message };
+    // Un rifiuto del database arriva come guasto 500 senza spiegazioni: chi chiama guarda `stato`.
+    if (error) return { error: error.message, stato: error.status };
+    // Email già registrata (anche da L2F): il servizio non lo dice con un errore.
+    if (data.user && !data.user.identities?.length) return { error: "already registered" };
     if (data.session?.user?.id) {
       await loadProfilo(data.session.user.id);
       return {};
@@ -125,6 +128,12 @@ export const AuthProvider = ({ children }) => {
     // Nessuna sessione → è richiesta la conferma email prima del login.
     return { needsConfirm: true };
   }, [loadProfilo]);
+
+  /** Rimanda l'email di conferma: il codice è già stato usato, quindi non ci si può registrare da capo. */
+  const rimandaConferma = useCallback(async (email) => {
+    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/#/login` } });
+    return error ? { error: error.message } : {};
+  }, []);
 
   const signOut = useCallback(async () => {
     if (andamento) await supabase.rpc("and_esci").then(() => {}, () => {});   // chi esce dal sito richiude anche l'area
@@ -185,6 +194,7 @@ export const AuthProvider = ({ children }) => {
     isAdmin: officina?.is_admin === true || dipendente?.ruolo === "admin",
     signIn,
     signUp,
+    rimandaConferma,
     signOut,
     refreshOfficina,
   };
@@ -195,12 +205,13 @@ export const AuthProvider = ({ children }) => {
 /** Un codice d'invito è buono? Risponde anche a chi non ha ancora un
  *  account — serve al modulo di registrazione mentre si scrive. Torna
  *  { valido, per } dove `per` è la ragione sociale della scheda collegata:
- *  chi ha il codice ha già diritto di sapere a quale cliente corrisponde. */
+ *  chi ha il codice ha già diritto di sapere a quale cliente corrisponde.
+ *  `muto` = non si è potuto controllare: non è colpa del codice. */
 export async function controllaInvito(codice) {
   const c = String(codice ?? "").trim();
   if (c.length < 9) return { valido: false, per: null };
   const { data, error } = await supabase.rpc("invito_valido", { p_codice: c });
-  if (error) return { valido: false, per: null };
+  if (error) return { valido: false, per: null, muto: true };
   return data ?? { valido: false, per: null };
 }
 

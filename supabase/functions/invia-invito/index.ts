@@ -46,12 +46,12 @@ function corpoEmail(o: { saluto: string; intro: string; codice: string; dove: st
       <p style="margin:0 0 20px;color:#374151;font-size:15px;line-height:1.6">${o.intro}</p>
 
       <div style="background:#f9fafb;border:1px solid #e5e7eb;border-left:3px solid ${ROSSO};border-radius:8px;padding:18px 20px;text-align:center">
-        <div style="color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px">Codice invito</div>
+        <div style="color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px">Codice</div>
         <div style="font-family:'Courier New',Courier,monospace;font-size:28px;font-weight:700;letter-spacing:.18em;color:${ANTRACITE}">${esc(o.codice)}</div>
       </div>
 
       <p style="margin:20px 0 6px;color:#374151;font-size:15px;line-height:1.6">
-        Registratevi a questo indirizzo e inserite il codice nel primo campo del modulo:
+        Per registrarvi aprite questo indirizzo. Il codice è già scritto; se non lo vedete, inseritelo nel primo campo:
       </p>
       <p style="margin:0 0 20px">
         <a href="${esc(o.dove)}" style="display:inline-block;background:${ROSSO};color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:6px">Vai alla registrazione</a>
@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
 
     const html = corpoEmail({
       saluto, intro, codice,
-      dove: `${sito}/#/login`,
+      dove: `${sito}/#/login/${codice}`,   // apre la pagina con il codice già scritto
       scade: new Date(inv.scade_il).toLocaleDateString("it-IT"),
       coda,
     });

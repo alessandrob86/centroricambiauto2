@@ -165,7 +165,7 @@ export function Accesso({ officina, ricarica, onUnito }) {
    contenuto, non comportamento: si legge tutto insieme e si corregge senza
    entrare nella logica. Deve stare in un messaggio WhatsApp, quindi corto. */
 function testoInvitoCliente(ragioneSociale, codice) {
-  const dove = `${window.location.origin}/#/login`;
+  const dove = `${window.location.origin}/#/login/${codice}`;   // apre la pagina con il codice già scritto
   return [
     `Buongiorno${ragioneSociale ? " " + ragioneSociale : ""},`,
     "",
@@ -173,7 +173,7 @@ function testoInvitoCliente(ragioneSociale, codice) {
     "prezzi e le proposte d'ordine. Nessun pagamento online.",
     "",
     `Registratevi qui: ${dove}`,
-    `Codice invito: ${codice}`,
+    `Codice: ${codice}`,
     "",
     "Il codice vale una volta sola. Dopo la registrazione verifichiamo i",
     "dati e attiviamo l'accesso.",

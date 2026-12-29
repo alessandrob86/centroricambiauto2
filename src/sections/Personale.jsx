@@ -162,8 +162,8 @@ export function Personale({ setErr }) {
       {sezione === "persone" && (
         <React.Fragment>
           <Spiega classe="adm-regola">
-            La scheda può esistere <b>prima dell'account</b>. Quando la persona riceve l'invito e
-            accede con questa email, il collegamento avviene da solo: ruolo e filiale sono già qui.
+            Per registrarsi serve un <b>codice</b>: lo generi qui, sulla riga della persona, e glielo
+            mandi. Vale una volta sola e solo con l'email della sua scheda; ruolo e filiale sono già pronti.
           </Spiega>
 
           <div className="adm-form" ref={rifModulo}>
@@ -298,9 +298,9 @@ export function Personale({ setErr }) {
             </table>
           </div>
           <p className="adm-sub" style={{ marginTop: "10px" }}>
-            Chi non è ancora <b>collegato</b> non ha le credenziali. Genera il codice e mandaglielo:
-            si registra da solo con il suo indirizzo aziendale, e la scheda — ruolo e filiale
-            compresi — si aggancia quando conferma l'email.
+            Chi non è ancora <b>collegato</b> non può entrare. Genera il codice e mandaglielo: si
+            registra con l'email della sua scheda, e la scheda — ruolo e filiale compresi — si
+            aggancia quando conferma l'email. Senza codice la registrazione viene rifiutata.
           </p>
         </React.Fragment>
       )}
@@ -478,7 +478,7 @@ function InvitoPersona({ persona, invito, onCambio, setErr }) {
   const [copiato, setCopiato] = useState(false);
 
   const testo = (codice) => {
-    const dove = `${window.location.origin}/#/login`;
+    const dove = `${window.location.origin}/#/login/${codice}`;   // apre la pagina con il codice già scritto
     const nome = `${persona.nome ?? ""}`.trim();
     return [
       `Ciao${nome ? " " + nome : ""},`,
@@ -487,7 +487,7 @@ function InvitoPersona({ persona, invito, onCambio, setErr }) {
       "e promozioni, i tuoi clienti e le proposte d'ordine.",
       "",
       `Registrati qui: ${dove}`,
-      `Codice invito: ${codice}`,
+      `Codice: ${codice}`,
       "",
       `Usa il tuo indirizzo aziendale (${persona.email ?? "quello dell'ufficio"}):`,
       "il codice è legato a quello.",

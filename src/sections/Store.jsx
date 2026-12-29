@@ -225,7 +225,7 @@ export function StoreGate({ onNavigate, children }) {
 
   let icon = "lock";
   let title = "Riservato alle officine clienti";
-  let text = "Il CRA Store è dedicato alle officine abilitate. Accedi con il tuo account oppure registrati: dopo la verifica dei dati attiveremo l'accesso al catalogo e alle proposte d'ordine.";
+  let text = "Il CRA Store è dedicato alle officine abilitate. Accedi con il tuo account oppure registrati con il codice che ti abbiamo dato: dopo la verifica dei dati attiveremo l'accesso al catalogo e alle proposte d'ordine.";
   if (session && officina) {
     if (officina.stato === "in_attesa") {
       icon = "clock";

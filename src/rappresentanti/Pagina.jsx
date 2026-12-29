@@ -115,6 +115,8 @@ function Accesso() {
       } else if (modo === "nuovo") {
         if (parola.length < 8) { setDetto("Servono almeno 8 caratteri."); return; }
         const { data, error } = await supabase.auth.signUp({ email: posta, password: parola, options: { emailRedirectTo: RITORNO, data: { origine: "andamento" } } });
+        /* Il database accetta solo le email a cui l'ufficio ha attivato la pagina, e il rifiuto arriva come guasto 500. */
+        if (error?.status >= 500) { setDetto("Registrazione non riuscita. Controlla di usare l'email che hai dato all'ufficio. Se è quella giusta, chiedi all'ufficio di attivarti la pagina."); return; }
         if (error) throw error;
         if (data.user && !data.user.identities?.length) { setModo("entra"); setDetto(GIA); return; }   // esisteva già: il servizio non lo dice con un errore
         if (!data.session) setSpedita("conferma");
