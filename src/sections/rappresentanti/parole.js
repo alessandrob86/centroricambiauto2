@@ -6,6 +6,8 @@ const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "lug
 export const nomeGiorno = (iso) => GIORNI[daIso(iso).getDay()];
 export const corto = (iso) => { const g = nomeGiorno(iso); return g[0].toUpperCase() + g.slice(1, 3); };
 export const lungo = (iso) => { const d = daIso(iso), g = nomeGiorno(iso); return `${g[0].toUpperCase()}${g.slice(1)} ${d.getDate()} ${MESI[d.getMonth()]}`; };
+/** «lunedì 4», e con il mese se serve: «martedì 12 gennaio». */
+export const giornoNumero = (iso, mese = false) => { const d = daIso(iso); return `${nomeGiorno(iso)} ${d.getDate()}${mese ? ` ${MESI[d.getMonth()]}` : ""}`; };
 export function nomeSettimana(lunedi, venerdi) {
   const a = daIso(lunedi), b = daIso(venerdi);
   return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} ${MESI[b.getMonth()]}` : `${a.getDate()} ${MESI[a.getMonth()].slice(0, 3)} – ${b.getDate()} ${MESI[b.getMonth()].slice(0, 3)}`;
@@ -31,7 +33,8 @@ export function daQuanto(vista, oggi) {
   if (g < 60) { const s = Math.round(g / 7); return s === 1 ? "Visto una settimana fa" : `Visto ${s} settimane fa`; }
   return `Visto ${Math.round(g / 30)} mesi fa`;
 }
-export const PERCHE = { fermi: "Non compra più", calo: "Compra molto meno" };
+/** I gruppi che sulla mappa hanno un colore loro. */
+export const SEGNATI = new Set(["fermi", "calo"]);
 
 /** L'indirizzo è da controllare prima di andarci? `forte`: il programma non è riuscito a trovarlo bene. */
 export function daControllare(c) {

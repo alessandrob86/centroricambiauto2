@@ -39,7 +39,7 @@ export default function Orari({ g, onChiudi }) {
           <label>Parti alle<input className="rv-campo" type="time" value={o.parti} required onChange={cambia("parti")} /></label>
           <label>Rientri entro le<input className="rv-campo" type="time" value={o.rientro} required onChange={cambia("rientro")} /></label>
           <label>Ti fermi da ogni cliente<select className="rv-campo" value={o.visita} onChange={cambia("visita", Number)}>{[15, 20, 30, 40, 50, 60, 90].map((m) => <option key={m} value={m}>{m} minuti</option>)}</select></label>
-          <label>Visite al giorno<select className="rv-campo" value={o.quante} onChange={cambia("quante", Number)}>{[3, 4, 5, 6, 7, 8, 9, 10, 12].map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
+          <label>Visite al giorno<select className="rv-campo" value={o.quante} onChange={cambia("quante", Number)}>{Array.from({ length: 15 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
           <label>Pausa pranzo<select className="rv-campo" value={o.pausa} onChange={cambia("pausa", Number)}><option value={0}>Nessuna</option>{[30, 45, 60, 90, 120].map((m) => <option key={m} value={m}>{m} minuti</option>)}</select></label>
           {o.pausa > 0 && <label>Dalle<input className="rv-campo" type="time" value={o.pranzo} required onChange={cambia("pranzo")} /></label>}
         </div>

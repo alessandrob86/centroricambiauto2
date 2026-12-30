@@ -3,8 +3,11 @@ import * as api from "./api.js";
 import * as strada from "./strada.js";
 import * as andamento from "../andamento/api.js";
 import { conGruppo } from "../andamento/conti.js";
+import { SCOPI, nomeGruppo, perAcquisti, delGiorno, daAdesso } from "./suggerisci.js";
+import { inAvanti, inCoda } from "./riprogramma.js";
 import { SOLITO, festa, sposta, giornoIso, lunediDi, urgenza, metaGoogle } from "./giro.js";
 import { qualeZona, partenzaSolita, bello, viaBella } from "./zone.js";
+import { giornoNumero, visiteDette } from "./parole.js";
 
 const { useState, useRef, useEffect, useCallback, useMemo } = React;
 
@@ -19,22 +22,31 @@ const VUOTO = { tappe: [], km: 0, guida: 0, fine: null, ritorno: null, linea: ""
 const nuovaSettimana = (lunedi) => [0, 1, 2, 3, 4].map((i) => { const data = sposta(lunedi, i), f = festa(data); return { data, festa: f, gira: !f, ...VUOTO }; });
 const idDi = (g) => g.tappe.map((t) => t.officina);
 const vicini = (a, b) => Math.abs(a - b) < 2e-5;
+const chiave = (v) => `${v.officina}|${v.giorno}`;
+const giorniDi = (lunedi, dati) => nuovaSettimana(lunedi).map((g) => ({ ...g, ...(dati?.giorni?.find((x) => x.data === g.data) ?? {}) }));
+/** Come si scrive una settimana nel database: solo quello che serve a rivederla. */
+const daScrivere = ({ opzioni, giorni }) => ({ v: 1, opzioni, giorni: giorni.map(({ data, gira, dalle, alle, tappe, km, guida, fine, ritorno, linea, tardi }) => ({ data, gira, tappe, km, guida, fine, ritorno, linea, ...(dalle && alle ? { dalle, alle } : {}), ...(tardi ? { tardi } : {}) })) });
+/** Fin dove si guarda per trovare posto: tre mesi, come le settimane che si possono aprire. */
+const LONTANO = 12;
 
 export function useGiro({ chi, filiale, lunedi, subito }) {
   const [clienti, setClienti] = useState(null);
   const [clientiDi, setClientiDi] = useState(null);    // di chi è l'elenco che si vede: cambiando persona, per un attimo c'è ancora quello di prima
-  const [gruppi, setGruppi] = useState(undefined);     // codice → fermi/calo/…; null = Andamento è chiuso, undefined = non si sa ancora
+  const [acquisti, setAcquisti] = useState(undefined); // i numeri di Andamento; null = non si possono leggere, undefined = non si sa ancora
+  const [porta, setPorta] = useState(null);            // Andamento è chiuso: com'è la sua porta, per aprirla da qui
+  const [letture, setLetture] = useState(0);
   const [settimana, setSettimana] = useState(null);
   const [errore, setErrore] = useState(null);
   const [lavoro, setLavoro] = useState(null);          // che cosa sta facendo, detto alla persona
   const [sporco, setSporco] = useState(false);
   const [avviso, setAvviso] = useState(null);
+  const [disfa, setDisfa] = useState(null);            // l'ultimo spostamento di giri, per tornare indietro
   const [visite, setVisite] = useState(() => new Set());
   const [extra, setExtra] = useState({});
   const [giroLetture, setGiroLetture] = useState(0);
   const zona = useMemo(() => (clienti ? qualeZona(clienti, filiale) : null), [clienti, filiale]);
   /* sempre l'ultimo valore, anche dentro un'attesa */
-  const ora = useRef({}); ora.current = { clienti, settimana, zona, gruppi, chi, lunedi };
+  const ora = useRef({}); ora.current = { clienti, settimana, zona, chi, lunedi };
   /* più lavori insieme (i punti, le strade, la settimana): si vede l'ultimo, e ognuno toglie solo il suo */
   const lavori = useRef([]);
   const inizia = useCallback((testo) => {
@@ -53,21 +65,23 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   }, [chi, giroLetture]);
   useEffect(() => strada.spegni, []);
 
-  /* chi non compra più lo sa solo Andamento: se l'area è chiusa non si chiede, e quando si chiude si dimentica */
+  /* chi compra e chi no lo sa solo Andamento: se l'area è chiusa non si chiede, e quando si chiude si dimentica */
   useEffect(() => {
-    let vivo = true;
+    let vivo = true; setAcquisti(undefined);
     const guarda = async (leggi) => {
       try {
         const s = await andamento.stato(); if (!vivo) return;
-        if (!s?.aperta) { setGruppi(null); return; }
-        if (!leggi) return;
+        if (!s?.aperta) { setAcquisti(null); setPorta(s); return; }
+        setPorta(null); if (!leggi) return;
         const d = await andamento.numeri({ anno: null, zona: "", agente: s.vede_tutto ? chi : "" }, []), l = await andamento.suoiClienti(d, { anno: null, zona: "", agente: s.vede_tutto ? chi : "" });
-        if (vivo) setGruppi(new Map(conGruppo(l, d).filter((c) => c.gruppo).map((c) => [c.codice, c.gruppo])));
-      } catch { if (vivo) setGruppi(null); }
+        if (vivo) setAcquisti({ d, lista: conGruppo(l, d), diUno: !s.vede_tutto || !!chi });
+      } catch { if (vivo && leggi) setAcquisti(null); }
     };
     guarda(true); const t = setInterval(() => guarda(false), 60_000);
     return () => { vivo = false; clearInterval(t); };
-  }, [chi]);
+  }, [chi, letture]);
+  /* codice → perché andarci. Vuota se in Andamento non ci sono ancora dati. */
+  const gruppi = useMemo(() => (!acquisti ? acquisti : !clienti ? undefined : acquisti.d.anno ? perAcquisti(clienti, acquisti.lista, acquisti.d, acquisti.diUno) : new Map()), [acquisti, clienti]);
 
   /* ---------- la settimana ---------- */
   useEffect(() => {
@@ -75,8 +89,8 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
     api.giro(lunedi, chi).then((r) => {
       if (!vivo) return;
       const d = r.giro?.dati, z = ora.current.zona;
-      setVisite(new Set((r.visite ?? []).map((v) => `${v.officina}|${v.giorno}`)));
-      const giorni = nuovaSettimana(lunedi).map((g) => ({ ...g, ...(d?.giorni?.find((x) => x.data === g.data) ?? {}) }));
+      setVisite(new Set((r.visite ?? []).map(chiave)));
+      const giorni = giorniDi(lunedi, d);
       setSettimana({ di: `${chi}|${lunedi}|${giroLetture}`, giorni, versione: r.giro?.versione ?? 0, salvatoDa: r.giro?.salvato_da ?? null, opzioni: { ...SOLITO, ...(r.solito ?? {}), ...(d?.opzioni ?? {}) }, z });
     }, (e) => { if (vivo) setErrore(e.message); });
     return () => { vivo = false; };
@@ -87,8 +101,8 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   ora.current.partenza = partenza;
 
   /* ---------- i conti ---------- */
-  const assicura = useCallback(async () => {
-    const { clienti: l, zona: z, partenza: p, chi: c } = ora.current; if (!l || !p) throw new Error("Aspetta che finisca di caricare.");
+  const assicura = useCallback(async (da = null) => {
+    const { clienti: l, zona: z, chi: c } = ora.current, p = da ?? ora.current.partenza; if (!l || !p) throw new Error("Aspetta che finisca di caricare.");
     await strada.serveStrade(z);
     const firma = JSON.stringify([c, p.lat, p.lon, l.map((x) => [x.id, x.lat, x.lon])]);
     if (caricati.current !== firma) { caricati.current = firma; await strada.clienti({ id: "partenza", ...p }, l); }
@@ -122,12 +136,12 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
 
   /** Cambia le tappe di uno o più giorni e rifà i conti solo di quelli. `cambi`: { indice: [clienti] }. */
   const applica = useCallback(async (cambi, { ordina = false, segna = true } = {}) => {
-    const mio = ++passo.current; setErrore(null);
+    const mio = ++passo.current; setErrore(null); setAvviso(null); setDisfa(null);
     metti((s) => ({ ...s, giorni: s.giorni.map((g, k) => (k in cambi ? { ...g, conti: true, tappe: cambi[k].map((id) => g.tappe.find((t) => t.officina === id) ?? { officina: id, ora: null }) } : g)) }));
     if (segna) setSporco(true);
     try {
       await assicura();
-      const r = await Promise.all(Object.entries(cambi).map(async ([k, ids]) => [k, ids.length ? conPosto(conSenza(await strada.giornata({ tappe: ids, opzioni: ora.current.settimana.opzioni, ordina }), ids)) : VUOTO]));
+      const r = await Promise.all(Object.entries(cambi).map(async ([k, ids]) => [k, ids.length ? conPosto(conSenza(await strada.giornata({ tappe: ids, opzioni: delGiorno(ora.current.settimana.opzioni, ora.current.settimana.giorni[k]), ordina }), ids)) : VUOTO]));
       metti((s) => ({ ...s, giorni: s.giorni.map((g, k) => { const x = r.find(([q]) => Number(q) === k); return x && idDi(g).slice().sort().join() === cambi[k].slice().sort().join() ? { ...g, tardi: undefined, ...x[1], conti: false } : g; }) }));
       return true;
     } catch (e) { if (mio === passo.current) setErrore(e.message); metti((s) => ({ ...s, giorni: s.giorni.map((g) => ({ ...g, conti: false })) })); return false; }
@@ -161,8 +175,8 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
 
   /* ---------- chi si potrebbe aggiungere ---------- */
   const oggi = giornoIso(new Date());
-  const urgenze = useMemo(() => new Map((clienti ?? []).map((c) => { const gruppo = gruppi?.get(c.codice) ?? null; return [c.id, { gruppo, u: urgenza({ vista: c.vista, gruppo }, oggi) }]; })), [clienti, gruppi, oggi]);
-  ora.current.urgenze = urgenze;
+  const urgenze = useMemo(() => new Map((clienti ?? []).map((c) => { const p = gruppi?.get(c.codice); return [c.id, { gruppo: p?.gruppo ?? null, motivo: p?.motivo ?? null, u: urgenza({ vista: c.vista, gruppo: p?.gruppo, peso: p?.peso }, oggi) }]; })), [clienti, gruppi, oggi]);
+  ora.current.urgenze = urgenze; ora.current.gruppi = gruppi;
   const usati = useMemo(() => new Set((settimana?.giorni ?? []).flatMap(idDi)), [settimana]);
   const firmaGiorni = settimana ? settimana.giorni.map((g) => `${g.gira ? 1 : 0}${idDi(g).join()}${g.conti ? "…" : ""}`).join("/") : "";
   useEffect(() => {
@@ -187,35 +201,177 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   const passaA = (id, da, a) => { const g = ora.current.settimana.giorni; metti((s) => ({ ...s, giorni: s.giorni.map((x, i) => (i === a ? { ...x, gira: true } : x)) })); return applica({ [da]: idDi(g[da]).filter((x) => x !== id), [a]: [...idDi(g[a]).filter((x) => x !== id), id] }, { ordina: true }); };
   const muovi = (id, k, verso) => { const ids = idDi(ora.current.settimana.giorni[k]), i = ids.indexOf(id), j = i + verso; if (j < 0 || j >= ids.length) return null; [ids[i], ids[j]] = [ids[j], ids[i]]; return applica({ [k]: ids }); };
   const metteInOrdine = (k) => applica({ [k]: idDi(ora.current.settimana.giorni[k]) }, { ordina: true });
-  const giornoLibero = (k, gira) => { metti((s) => ({ ...s, giorni: s.giorni.map((g, i) => (i === k ? { ...g, ...(gira ? {} : VUOTO), gira } : g)) })); setSporco(true); };
+  const giornoLibero = (k, gira) => { metti((s) => ({ ...s, giorni: s.giorni.map((g, i) => (i === k ? { ...g, ...(gira ? {} : VUOTO), dalle: undefined, alle: undefined, gira } : g)) })); setSporco(true); };
   const cambiaOpzioni = async (opzioni) => {
     metti((s) => ({ ...s, opzioni })); setSporco(true);
     const p = opzioni.partenza ?? partenzaSolita(filiale, ora.current.zona); ora.current.partenza = p;
     const pieni = Object.fromEntries(ora.current.settimana.giorni.map((g, k) => [k, idDi(g)]).filter(([k, ids]) => ids.length && ora.current.settimana.giorni[k].data >= oggi));
     if (Object.keys(pieni).length) await applica(pieni);
   };
-  /** Il programma sceglie i clienti e riempie i giorni; quello che c'è già resta. */
-  const prepara = async () => {
-    const l = inizia("Preparo la settimana…"), di = ora.current.settimana?.di; setErrore(null); setAvviso(null);
+  /** Il giro suggerito. `fra`: i clienti fra cui scegliere; `quando`: per ogni giorno i suoi orari, oppure null se non si gira;
+   *  `opzioni`: quanto si lavora; `daCapo`: via le visite che ci sono, altrimenti restano e si riempiono solo i posti liberi. */
+  const prepara = async ({ fra, quando, opzioni, daCapo = false }) => {
+    const l = inizia("Preparo la settimana…"), di = ora.current.settimana?.di; setErrore(null); setAvviso(null); setDisfa(null);
     try {
-      await localizza(); await assicura(); if (ora.current.settimana?.di !== di) return;
-      const s = ora.current.settimana, u = {}; for (const [id, x] of ora.current.urgenze) if (x.u > 0) u[id] = x.u;
-      const aperti = s.giorni.map((g) => (g.gira && g.data >= oggi ? idDi(g) : null)), altrove = new Set(s.giorni.filter((_, k) => !aperti[k]).flatMap(idDi)); for (const id of altrove) delete u[id];
-      const r = await strada.settimana({ giorni: aperti, urgenze: u, opzioni: s.opzioni }); if (ora.current.settimana?.di !== di) return;
-      const prima = s.giorni.reduce((a, g) => a + g.tappe.length, 0); let dopo = 0;
-      metti((x) => ({ ...x, giorni: x.giorni.map((g, k) => (r[k] ? { ...g, tardi: undefined, ...(r[k].tappe.length ? conPosto(conSenza(r[k], idDi(g))) : VUOTO) } : g)) }));
-      for (const g of ora.current.settimana.giorni) dopo += g.tappe.length;
-      if (dopo > prima) setSporco(true); else setAvviso("Non ho trovato altri clienti da aggiungere in questi giorni.");
-    } catch (e) { setErrore(e.message); } finally { l.fine(); }
+      await localizza(); await assicura(); if (ora.current.settimana?.di !== di) return false;
+      const s = ora.current.settimana, o = { ...s.opzioni, ...opzioni }, prima = new Set(s.giorni.flatMap(idDi));
+      /* non si toccano i giorni passati e quelli in cui una visita è già fatta */
+      const fermo = (g) => g.data < oggi || g.tappe.some((t) => visite.has(`${t.officina}|${g.data}`));
+      const giorni = s.giorni.map((g, k) => {
+        if (fermo(g) || (!quando[k] && g.tappe.length && !daCapo)) return g;
+        const pieno = daCapo ? { ...g, ...VUOTO, tardi: undefined } : g; return quando[k] ? { ...pieno, gira: true, dalle: undefined, alle: undefined, ...quando[k] } : { ...pieno, gira: false, dalle: undefined, alle: undefined };
+      });
+      const aperti = giorni.map((g, k) => (!fermo(g) && quando[k] ? idDi(g) : null)), gia = new Set(giorni.flatMap(idDi));
+      const u = {}; for (const [id, x] of ora.current.urgenze) if (x.u > 0 && fra.has(id) && !gia.has(id)) u[id] = x.u;
+      const r = await strada.settimana({ giorni: aperti, urgenze: u, opzioni: giorni.map((g) => delGiorno(o, g)) }); if (ora.current.settimana?.di !== di) return false;
+      metti((x) => ({ ...x, opzioni: o, giorni: giorni.map((g, k) => (r[k] ? { ...g, tardi: undefined, ...(r[k].tappe.length ? conPosto(conSenza(r[k], idDi(g))) : VUOTO) } : g)) }));
+      setSporco(true);
+      const messi = ora.current.settimana.giorni.flatMap(idDi).filter((id) => !gia.has(id)), perche = SCOPI.map((q) => [nomeGruppo(q.id, ora.current.gruppi), messi.filter((id) => ora.current.urgenze.get(id)?.gruppo === q.id).length]).filter(([, n]) => n);
+      if (!messi.length) setAvviso(gia.size ? "Non ho trovato altri clienti da aggiungere in questi giorni." : "In questi giorni non ci sta nessuna visita. Prova con più tempo o altre zone.");
+      else setAvviso({ titolo: `${prima.size && !daCapo ? "Ho aggiunto" : "Ho scelto"} ${messi.length === 1 ? "un cliente" : `${messi.length} clienti`}`, perche });
+      return true;
+    } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
   };
   const svuota = () => { metti((s) => ({ ...s, giorni: s.giorni.map((g) => (g.data >= oggi ? { ...g, ...VUOTO } : g)) })); setSporco(true); };
 
   const salva = async () => {
     const s = ora.current.settimana, p = ora.current.partenza; setErrore(null); const l = inizia("Salvo…");
     try {
-      const dati = { v: 1, opzioni: { ...s.opzioni, partenza: p }, giorni: s.giorni.map(({ data, gira, tappe, km, guida, fine, ritorno, linea, tardi }) => ({ data, gira, tappe, km, guida, fine, ritorno, linea, ...(tardi ? { tardi } : {}) })) };
-      const versione = await api.salvaGiro(ora.current.lunedi, dati, s.versione, ora.current.chi);
-      if (ora.current.settimana?.di === s.di) { metti((x) => ({ ...x, versione })); setSporco(false); }
+      const versione = await api.salvaGiro(ora.current.lunedi, daScrivere({ opzioni: { ...s.opzioni, partenza: p }, giorni: s.giorni }), s.versione, ora.current.chi);
+      if (ora.current.settimana?.di === s.di) { metti((x) => ({ ...x, versione })); setSporco(false); setDisfa(null); }
+      return true;
+    } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
+  };
+
+  /* ---------- quando un giorno salta ----------
+     Un giro può finire in un'altra settimana: si leggono anche quelle dopo, si cambiano tutte insieme e si salva subito. */
+  const partenzaDi = (o) => o.partenza ?? partenzaSolita(filiale, ora.current.zona);
+
+  /** Le settimane da quella aperta in poi, con i giorni in fila. Ogni giorno sa che cosa resta da fare e se può ricevere visite. */
+  const prossime = async (quante = 5) => {
+    const { lunedi: l0, chi: c, settimana: s } = ora.current;
+    const altre = await Promise.all(Array.from({ length: quante }, async (_, i) => {
+      const lunedi = sposta(l0, 7 * (i + 1)), r = await api.giro(lunedi, c), d = r.giro?.dati;
+      return { lunedi, versione: r.giro?.versione ?? 0, opzioni: d ? { ...SOLITO, ...(d.opzioni ?? {}) } : s.opzioni, fatte: new Set((r.visite ?? []).map(chiave)), tutti: giorniDi(lunedi, d) };
+    }));
+    const fila = [{ lunedi: l0, versione: s.versione, opzioni: s.opzioni, fatte: visite, tutti: s.giorni }, ...altre].map((w) => ({ ...w, opzioni: { ...w.opzioni, partenza: partenzaDi(w.opzioni) } }));
+    for (const w of fila) {
+      /* chi non è più un suo cliente non si può salvare: si toglie, e quel giorno si rifà */
+      w.giorni = w.tutti.map((g) => { const tappe = g.tappe.filter((t) => perId.has(t.officina)); return tappe.length < g.tappe.length ? { ...g, tappe, rotto: true } : g; });
+      const presto = daAdesso(w.opzioni);
+      w.stato = w.giorni.map((g) => {
+        const resta = idDi(g).filter((id) => !w.fatte.has(`${id}|${g.data}`)), iniziato = resta.length < g.tappe.length;
+        return { data: g.data, resta, visite: resta.length, iniziato, festa: g.festa, gira: g.gira, buono: g.gira && !iniziato && (g.data > oggi || (g.data === oggi && !!presto && !presto.dalle)) };
+      });
+    }
+    return fila;
+  };
+  /** Dove andrebbero i giri dei giorni `assenti`: { data del giro → giorno nuovo }. `come`: «avanti» o «coda». */
+  const dove = (fila, assenti, come) => (come === "coda" ? inCoda : inAvanti)(fila.flatMap((w) => w.stato).map((x) => ({ ...x, assente: assenti.has(x.data) })));
+
+  /** Salva più settimane, dall'ultima alla prima: se qualcosa va storto si rimette tutto com'era, e nessuna visita si perde. */
+  const scrivi = async (lista) => {
+    const fatte = [];
+    try { for (const x of [...lista].reverse()) { x.versione = await api.salvaGiro(x.lunedi, daScrivere(x), x.versione, ora.current.chi); fatte.push(x); } } catch (e) {
+      for (const x of fatte) await api.salvaGiro(x.lunedi, daScrivere(x.prima), x.versione, ora.current.chi).catch(() => {});
+      throw e;
+    }
+    const qui = lista.find((x) => x.lunedi === ora.current.lunedi);
+    if (qui) { metti((s) => ({ ...s, opzioni: qui.opzioni, giorni: qui.giorni, versione: qui.versione })); setSporco(false); }
+  };
+  const calcola = async (w, g, ids, ordina = false) => {
+    if (!ids.length) return { ...VUOTO, tardi: undefined };
+    await localizza(); await assicura(w.opzioni.partenza);
+    return { tardi: undefined, ...conPosto(conSenza(await strada.giornata({ tappe: ids, opzioni: delGiorno(w.opzioni, g), ordina }), ids)) };
+  };
+  const orariDi = (w, g) => { const o = delGiorno(w.opzioni, g), p = w.opzioni.partenza; return [o.parti, o.rientro, o.visita, o.pausa, o.pranzo, p.lat, p.lon].join("|"); };
+  /** Cambia dei giorni e salva. `cambi`: data → { ids, gira, ordina, giro: il giorno da cui il giro arriva già fatto, pronto: già calcolato }. */
+  const riscrivi = async (fila, cambi, testo) => {
+    const lista = [];
+    for (const w of fila) {
+      if (!w.giorni.some((g) => cambi.has(g.data))) continue;
+      const giorni = [];
+      for (const g of w.giorni) {
+        const c = cambi.get(g.data), { rotto, ...pulito } = g;
+        if (!c) { giorni.push(rotto ? { ...pulito, ...(await calcola(w, g, idDi(g))) } : g); continue; }
+        /* un giro che arriva intero in un giorno con gli stessi orari è già giusto: non serve rifare i conti */
+        const da = c.giro, intero = da && !da.g.rotto && idDi(da.g).join() === c.ids.join() && da.g.tappe.every((t) => t.ora || t.lat == null) && orariDi(da.w, da.g) === orariDi(w, g);
+        const { tappe, km, guida, fine, ritorno, linea, tardi } = intero ? da.g : c.pronto ?? (await calcola(w, g, c.ids, c.ordina));
+        giorni.push({ ...pulito, ...(c.gira === false ? { gira: false, dalle: undefined, alle: undefined } : c.gira ? { gira: true } : {}), tappe, km, guida, fine, ritorno, linea, tardi });
+      }
+      lista.push({ lunedi: w.lunedi, versione: w.versione, opzioni: w.opzioni, giorni, prima: { opzioni: w.opzioni, giorni: w.giorni.map(({ rotto, ...g }) => (rotto ? { ...g, tappe: g.tappe } : g)) } });
+    }
+    await scrivi(lista); setAvviso(null); setDisfa({ testo, lista });
+  };
+
+  /** I giorni `assenti` saltano. `come`: «avanti», «coda», «dividi» (fra i posti liberi) o «cancella». */
+  const nonPosso = async ({ fila: vista, assenti, come }) => {
+    const l = inizia("Sistemo i giri…"); setErrore(null);
+    try {
+      let fila = vista;
+      const di = (data) => { for (const w of fila) { const i = w.giorni.findIndex((g) => g.data === data); if (i >= 0) return { w, g: w.giorni[i], s: w.stato[i] }; } return null; };
+      const saltano = fila.flatMap((w) => w.stato).filter((x) => assenti.has(x.data)), quante = saltano.reduce((a, x) => a + x.visite, 0), cambi = new Map();
+      for (const x of saltano) cambi.set(x.data, { ids: idDi(di(x.data).g).filter((id) => !x.resta.includes(id)), ...(x.iniziato ? {} : { gira: false }) });
+      const mese = (data) => data > sposta(ora.current.lunedi, 6), nome = (data) => giornoNumero(data, mese(data));
+      let testo;
+      if (come === "cancella") { const via = saltano.filter((x) => x.visite); testo = via.length === 1 ? `Ho cancellato il giro di ${nome(via[0].data)}.` : `Ho cancellato ${via.length} giri.`; }
+      else if (come === "dividi") {
+        const futuri = new Set(fila.flatMap((w) => w.stato).filter((x) => !assenti.has(x.data) && x.data >= oggi).flatMap((x) => x.resta)), tutte = saltano.flatMap((x) => x.resta), gia = tutte.filter((id) => futuri.has(id)).length;
+        let resta = tutte.filter((id) => !futuri.has(id)); const dette = [];
+        await localizza();
+        const conPunto = (id) => ora.current.clienti.find((c) => c.id === id)?.lat != null; let senza = resta.filter((id) => !conPunto(id)); resta = resta.filter(conPunto);
+        for (let i = 0; i < fila.length && (resta.length || senza.length); i += 1) {
+          const w = fila[i], posti = w.stato.map((x) => (x.buono && !assenti.has(x.data) ? x.resta : null));
+          if (posti.some(Boolean) && resta.length) {
+            await assicura(w.opzioni.partenza);
+            const r = await strada.settimana({ giorni: posti, urgenze: Object.fromEntries(resta.map((id) => [id, 100])), opzioni: w.giorni.map((g) => delGiorno(w.opzioni, g)) });
+            r.forEach((d, k) => { const nuovi = d ? idDi(d).filter((id) => resta.includes(id)) : []; if (nuovi.length) { const pronto = { tardi: undefined, ...conPosto(conSenza(d, posti[k])) }; cambi.set(w.giorni[k].data, { ids: idDi(pronto), gira: true, pronto }); dette.push([w.giorni[k].data, nuovi.length]); resta = resta.filter((id) => !nuovi.includes(id)); } });
+          }
+          /* chi non ha un punto sulla mappa va dove c'è un posto, in fondo: l'indirizzo si sistema prima di partire */
+          posti.forEach((p, k) => { if (!p || !senza.length) return; const data = w.giorni[k].data, ids = cambi.get(data)?.ids ?? p, n = Math.max(0, w.opzioni.quante - ids.length), suoi = senza.slice(0, n); if (!suoi.length) return; senza = senza.slice(suoi.length); cambi.set(data, { ids: [...ids, ...suoi], gira: true }); const q = dette.find(([x]) => x === data); if (q) q[1] += suoi.length; else dette.push([data, suoi.length]); });
+          if (i === fila.length - 1 && (resta.length || senza.length) && fila.length <= LONTANO) fila = [...fila, ...(await prossime(LONTANO)).slice(fila.length)];
+        }
+        if (resta.length || senza.length) throw new Error("Nei prossimi tre mesi non c'è posto per tutte queste visite. Prova a metterle in coda.");
+        dette.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+        testo = `Ho riprogrammato ${dette.length ? `${visiteDette(tutte.length - gia)}: ${dette.map(([data, n]) => `${n} ${nome(data)}`).join(", ")}.` : "le visite."}${gia ? ` ${gia === 1 ? "Una era già in un altro giro." : `${gia} erano già in un altro giro.`}` : ""}`;
+      } else {
+        let r = dove(fila, assenti, come);
+        if ((r.restano.length || fila.at(-1).stato.some((x) => x.visite)) && fila.length <= LONTANO) { fila = await prossime(LONTANO); r = dove(fila, assenti, come); }
+        if (r.restano.length) throw new Error("Nei prossimi tre mesi non trovo un giorno libero. Prova a riprogrammare le visite.");
+        for (const { da, a } of r.mosse) { const x = di(da); cambi.set(a, { ids: x.s.resta, gira: true, giro: x }); }
+        /* un giorno che ha ceduto il suo giro e non ne ha ricevuto un altro non esiste: ogni posto lasciato è subito ripreso */
+        const u = r.mosse.at(-1); testo = r.mosse.length === 1 ? `Il giro di ${nome(u.da)} va a ${nome(u.a)}.` : `Ho spostato ${r.mosse.length} giri. L'ultimo arriva a ${nome(u.a)}.`;
+      }
+      if (!quante) return false;
+      await riscrivi(fila, cambi, testo); return true;
+    } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
+  };
+
+  /** I giorni in cui si può rimandare una visita, con i minuti di strada in più. */
+  const postiPer = async (id, da) => {
+    const fila = await prossime(2), esce = [];
+    await localizza();
+    for (const w of fila) {
+      const giorni = w.stato.map((x) => (x.buono && x.data !== da && !x.resta.includes(id) ? x.resta : null)); if (!giorni.some(Boolean)) continue;
+      await assicura(w.opzioni.partenza); const m = (await strada.inPiu({ giorni, chi: [id] }))[id]?.minuti;
+      giorni.forEach((ids, k) => { if (ids) esce.push({ data: w.giorni[k].data, visite: ids.length, pieno: ids.length >= w.opzioni.quante, piu: m?.[k] ?? null, citta: ids.map((x) => perId.get(x)?.citta) }); });
+    }
+    return { fila, posti: esce };
+  };
+  /** Una visita sola passa a un altro giorno, anche di un'altra settimana. Senza `a` si toglie. */
+  const rimanda = async ({ fila, id, da, a }) => {
+    const l = inizia("Sistemo il giro…"); setErrore(null);
+    try {
+      const giorno = (data) => fila.flatMap((w) => w.giorni).find((g) => g.data === data), cambi = new Map([[da, { ids: idDi(giorno(da)).filter((x) => x !== id) }]]);
+      if (a) cambi.set(a, { ids: [...idDi(giorno(a)), id], gira: true, ordina: true });
+      const nome = perId.get(id)?.nome ?? "La visita"; await riscrivi(fila, cambi, a ? `${nome} passa a ${giornoNumero(a, a > sposta(ora.current.lunedi, 6))}.` : `${nome} non è più nel giro.`); return true;
+    } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
+  };
+  const annulla = async () => {
+    const d = disfa; if (!d) return false; const l = inizia("Rimetto com'era…"); setErrore(null);
+    try {
+      await scrivi(d.lista.map((x) => ({ lunedi: x.lunedi, versione: x.versione, ...x.prima, prima: { opzioni: x.opzioni, giorni: x.giorni } })));
+      setDisfa(null); setAvviso("Ho rimesso tutto com'era.");
       return true;
     } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
   };
@@ -238,9 +394,9 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   };
 
   return {
-    clienti, perId, zona, settimana, giorni, partenza, opzioni: settimana?.opzioni ?? SOLITO, errore, setErrore, lavoro: pronto ? lavoro : "Carico il giro…", sporco, avviso, setAvviso, visite, extra, urgenze, usati, gruppi, oggi,
+    mio: !chi, clienti, perId, zona, settimana, giorni, partenza, opzioni: settimana?.opzioni ?? SOLITO, errore, setErrore, lavoro: pronto ? lavoro : "Carico il giro…", sporco, avviso, setAvviso, disfa, visite, extra, urgenze, usati, gruppi, porta, rileggiAcquisti: () => setLetture((x) => x + 1), oggi,
     vecchia: lunedi < lunediDi(new Date()), pronto, ricarica: () => { setErrore(null); setGiroLetture((x) => x + 1); },
     aggiungi: sePronto(aggiungi), togli: sePronto(togli), passaA: sePronto(passaA), muovi: sePronto(muovi), metteInOrdine: sePronto(metteInOrdine), giornoLibero: sePronto(giornoLibero), cambiaOpzioni: sePronto(cambiaOpzioni),
-    prepara: sePronto(prepara), svuota: sePronto(svuota), salva: sePronto(salva), visita, indirizzoCambiato: sePronto(indirizzoCambiato), conClienti: !!clienti && clientiDi === `${chi}|${giroLetture}`, meta: (id) => metaGoogle(perId.get(id) ?? {}),
+    prepara: sePronto(prepara), svuota: sePronto(svuota), salva: sePronto(salva), visita, indirizzoCambiato: sePronto(indirizzoCambiato), prossime: sePronto(prossime), dove, nonPosso: sePronto(nonPosso), postiPer: sePronto(postiPer), rimanda: sePronto(rimanda), annulla: sePronto(annulla), conClienti: !!clienti && clientiDi === `${chi}|${giroLetture}`, meta: (id) => metaGoogle(perId.get(id) ?? {}),
   };
 }

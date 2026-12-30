@@ -10,7 +10,7 @@ import {
   Save, Pencil, Plus, Minus, Trash2, ImagePlus, RefreshCw,
   AlertCircle, CheckCircle2, Lock, Building2, History, Download,
   ExternalLink, Search, Tag, Megaphone, Bell, Info, TriangleAlert, Paperclip,
-  Copy, Link2, Link2Off, Lightbulb, Package, Table2, ToggleRight, Fingerprint, Route, Navigation, LocateFixed,
+  Copy, Link2, Link2Off, Lightbulb, Package, Table2, ToggleRight, Fingerprint, Route, Navigation, LocateFixed, CalendarX2, CalendarClock, ChartColumn,
 } from "lucide-react";
 
 /* Lucide icons keyed by the kebab-case names used across the kit. */
@@ -87,6 +87,9 @@ const ICONS = {
   route: Route,
   navigation: Navigation,
   locate: LocateFixed,
+  "calendar-x": CalendarX2,
+  "calendar-clock": CalendarClock,
+  chart: ChartColumn,
   "toggle-right": ToggleRight,
 };
 

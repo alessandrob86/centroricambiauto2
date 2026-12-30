@@ -76,7 +76,8 @@ function Cornice({ children }) {
 }
 
 /* ---------- la porta ---------- */
-function Ingresso({ utente, stato, motivo, onAperta }) {
+/* `dentro`: aperta in mezzo a un'altra pagina (il giro suggerito), senza la sua cornice. */
+export function Ingresso({ utente, stato, motivo = null, onAperta, dentro = false }) {
   const [parola, setParola] = useState("");
   const [detto, setDetto] = useState(null);
   const [fino, setFino] = useState(stato.bloccata_fino);
@@ -101,9 +102,8 @@ function Ingresso({ utente, stato, motivo, onAperta }) {
     } catch (x) { setDetto(x.message); } finally { setOccupato(false); }
   };
   return (
-    <form className="and-scheda and-ingresso" onSubmit={manda}>
-      <span className="and-lucchetto"><Icon name="lock" size={26} color="var(--cra-gold)" /></span>
-      <h1>Andamento</h1>
+    <form className={dentro ? "and-ingresso dentro" : "and-scheda and-ingresso"} onSubmit={manda}>
+      {!dentro && <><span className="and-lucchetto"><Icon name="lock" size={26} color="var(--cra-gold)" /></span><h1>Andamento</h1></>}
       {fino ? (
         <p role="alert">Troppi tentativi sbagliati. Riprova dopo le {ora(fino)}, oppure chiedi all'amministratore di sbloccarti.</p>
       ) : (

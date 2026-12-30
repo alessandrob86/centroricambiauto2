@@ -58,12 +58,12 @@ export function motore() {
       punti = nuovi; agganci = punti.map(snoda); righe = new Map(); posto = new Map(punti.map((p, i) => [p.id, i])); posto.delete(partenza.id);
     },
     giornata: ({ tappe, opzioni, ordina = false }) => giornata(tappe, opzioni, ordina),
-    /** Prepara i giorni liberi. `giorni`: elenchi di clienti già scelti, oppure null se quel giorno non si gira. */
+    /** Prepara i giorni liberi. `giorni`: elenchi di clienti già scelti, oppure null se quel giorno non si gira; `opzioni`: una per giorno. */
     settimana({ giorni, urgenze, opzioni }) {
       const messi = giorni.map((d) => d && d.map(indice).filter((x) => x != null)), gia = new Set(messi.flatMap((d) => d ?? []));
       const c = Object.entries(urgenze).map(([id, u]) => ({ i: indice(id), urgenza: u })).filter((x) => x.i != null && !gia.has(x.i) && x.urgenza > 0).sort((a, b) => b.urgenza - a.urgenza || sec(0, a.i) - sec(0, b.i)).slice(0, CANDIDATI);
       const r = G.prepara({ clienti: c, giorni: messi, sec, opzioni });
-      return r.map((d) => d && giornata(d.map((x) => punti[x].id), opzioni, false));
+      return r.map((d, k) => d && giornata(d.map((x) => punti[x].id), opzioni[k], false));
     },
     /** Per ogni cliente fuori dal giro: in che giorno costa meno strada, e quanti minuti in più. */
     inPiu({ giorni, chi }) {

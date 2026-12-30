@@ -397,3 +397,96 @@ body:has(.rv-giro) .hdr-utility { display: none !important; }
   .rv-pannello, .rv-sede-finestra { animation: rv-entra .35s cubic-bezier(.16, 1, .3, 1); }
   @keyframes rv-entra { from { opacity: .4; translate: 0 8px; } }
 }
+
+/* ---------- il giro suggerito ---------- */
+.rv-pannello.telefono > .rv-avviso { margin: 0 16px 12px; }
+.rv-avviso > span { display: block; font-weight: 400; line-height: 1.4; }
+.rv-sug { gap: 26px; }
+.rv-sug h4 { margin: 0 0 10px; font-size: 18px; font-weight: 800; color: var(--text-strong); }
+.rv-sug p { font-size: 16px; line-height: 1.45; }
+.rv-sug-chi li + li { border-top: 1px solid #dfe3e1; }
+.rv-sug-chi label { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 16px; color: var(--text-strong); cursor: pointer; }
+.rv-sug-chi input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--cra-charcoal); cursor: pointer; }
+.rv-sug-chi label > span { flex: 1; min-width: 0; font-weight: 700; }
+.rv-sug-chi b { flex: none; min-width: 34px; font-variant-numeric: tabular-nums; text-align: right; }
+.rv-sug-porta { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.and-ingresso.dentro { max-width: none; margin: 0; padding: 0; gap: 12px; }
+.and-ingresso.dentro .and-btn[type="submit"] { align-self: stretch; }
+.rv-sug-zone { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-sug-zone button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px solid #939b97; border-radius: 4px; background: #fff; color: var(--text-strong); font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+.rv-sug-zone button b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.rv-sug-zone button:hover { border-color: var(--cra-charcoal); }
+.rv-sug-zone button[aria-pressed="true"] { background: var(--cra-charcoal); border-color: var(--cra-charcoal); color: #fff; }
+.rv-sug-giorni { display: flex; flex-direction: column; gap: 8px; }
+.rv-sug-giorni li { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 8px; color: var(--text-strong); font-size: 16px; }
+.rv-sug-giorni li > span:first-child { min-width: 0; line-height: 1.2; }
+.rv-sug-giorni small { display: block; font-size: 14px; color: #5d6561; overflow-wrap: anywhere; }
+.rv-sug-giorni li.no .rv-campo { background: #eef0ef; color: #4d5551; }
+.rv-sug-giorni .ore { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rv-sug-giorni .ore label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 15px; font-weight: 700; }
+.rv-sug-giorni .ore .rv-campo { font-weight: 400; }
+.rv-sug-quanto { display: flex; flex-direction: column; gap: 10px; font-size: 16px; color: var(--text-strong); }
+.rv-sug-quanto > * { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.rv-sug-quanto > * > span:first-child { min-width: 0; line-height: 1.3; }
+.rv-sug-quanto .rv-campo { flex: none; width: 152px; }
+.rv-sug-quanto .passi { flex: none; display: grid; grid-template-columns: 48px 56px 48px; align-items: center; text-align: center; }
+.rv-sug-quanto .passi b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.rv-sug-quanto .passi button { height: 48px; display: grid; place-items: center; border: 1px solid #939b97; border-radius: 4px; background: #fff; color: var(--text-strong); cursor: pointer; }
+.rv-sug-quanto .passi button:hover:not(:disabled) { background: var(--char-100); }
+.rv-sug-quanto .passi button:disabled { opacity: .4; cursor: default; }
+.rv-sug-piede { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.rv-sug-piede p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--text-strong); }
+.rv-sug-piede > div { display: flex; gap: 10px; }
+.rv-sug-piede .rv-btn { flex: 1 1 0; padding-inline: 10px; }
+.and-finestra:has(.rv-sug) > footer { border-top: 1px solid #dfe3e1; }
+@media (max-width: 374px) { .rv-sug-giorni li { grid-template-columns: minmax(0, 1fr); gap: 4px; } .rv-sug-giorni { gap: 12px; } .rv-sug-giorni li > span:first-child { display: flex; align-items: baseline; gap: 8px; } .rv-sug-giorni .ore { grid-column: 1; } .rv-sug-chi label { padding: 4px 0; } }
+@media (max-width: 420px) { .rv-sug-piede > div:has(.rv-btn + .rv-btn) { flex-direction: column-reverse; } }
+
+/* ---------- un giorno che salta, e il riepilogo della giornata ---------- */
+.rv-btn.rosso, .rv-btn.rosso:focus-visible { background: #a02927; border-color: #a02927; color: #fff; }
+.rv-btn.rosso:hover:not(:disabled) { background: #842120; border-color: #842120; }
+.rv-disfa { display: flex; align-items: center; justify-content: space-between; gap: 12px; line-height: 1.35; }
+.rv-disfa > b { min-width: 0; }
+.rv-disfa .rv-btn { flex: none; }
+.rv-ora .rv-disfa { color: var(--cra-charcoal); }
+.rv-testo.chiaro { display: inline-flex; align-items: center; align-self: center; gap: 8px; color: #fff; font-size: 16px; }
+.rv-sug-chi small { flex: none; font-size: 15px; color: #4d5551; }
+.rv-salta { display: flex; flex-direction: column; gap: 8px; }
+.rv-salta label { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid #a5ada9; border-radius: 4px; color: var(--text-strong); cursor: pointer; }
+.rv-salta label:hover { border-color: var(--cra-charcoal); }
+.rv-salta label.su { border-color: var(--cra-charcoal); background: var(--gold-50); box-shadow: inset 0 0 0 1px var(--cra-charcoal); }
+.rv-salta input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--cra-charcoal); cursor: pointer; }
+.rv-salta span { min-width: 0; line-height: 1.35; }
+.rv-salta b { display: block; font-size: 17px; }
+.rv-salta small { display: block; margin-top: 3px; font-size: 15px; color: #4d5551; }
+.rv-sug.stretto { gap: 12px; }
+.rv-sug.stretto h4 { margin: 14px 0 0; }
+.rv-giornata { gap: 18px; }
+.rv-giornata .periodo { display: flex; flex-direction: column; gap: 10px; }
+.rv-giornata .quando { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.rv-giornata .quando span { display: inline-flex; align-items: center; gap: 7px; }
+.rv-giornata .quando i { width: 14px; height: 14px; border-radius: 2px; }
+.rv-giornata i.ora { background: var(--cra-gold); }
+.rv-giornata i.prima { background: #a5ada9; }
+.rv-giornata .insieme { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 4px; background: var(--cra-charcoal); color: #fff; font-size: 17px; }
+.rv-giornata .insieme > span { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.rv-giornata .insieme span b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.rv-giornata .insieme small { font-size: 15px; text-align: right; }
+.rv-giornata .insieme .and-freccia, .rv-giornata .insieme .and-freccia.su, .rv-giornata .insieme .and-freccia.giu { color: #fff; }
+.rv-giornata ol { margin: 0; padding: 0; list-style: none; }
+.rv-giornata li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 12px 0; color: var(--text-strong); line-height: 1.3; }
+.rv-giornata li + li { border-top: 1px solid #dfe3e1; }
+.rv-giornata .num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--cra-gold); color: var(--char-900); font-size: 15px; font-weight: 800; }
+.rv-giornata .num.fatta { background: var(--cra-charcoal); color: #fff; }
+.rv-giornata .chi b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.rv-giornata .chi small, .rv-giornata .soldi small, .rv-giornata .ultimo { font-size: 15px; color: #4d5551; }
+.rv-giornata .soldi { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.rv-giornata .soldi b { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-giornata .barre { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.rv-giornata .barre i { display: block; min-width: 2px; height: 7px; border-radius: 0 2px 2px 0; }
+.rv-giornata .ultimo { grid-column: 2 / -1; }
+@media (max-width: 480px) {
+  .rv-giornata li { grid-template-columns: 30px minmax(0, 1fr); }
+  .rv-giornata .soldi { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 10px; text-align: left; }
+  .rv-giornata .barre, .rv-giornata .ultimo { grid-column: 2; }
+}

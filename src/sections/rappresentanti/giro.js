@@ -63,39 +63,44 @@ export function infila(ordine, x, sec) {
   return m;
 }
 
-/** Quanto è urgente andarci, da 0 a 100: prima chi non compra più, poi chi compra meno, poi chi non si vede da tempo. */
+/* Quanto conta il perché: prima chi non compra più, poi chi compra meno, poi chi può comprare di più. */
+const CONTA = { fermi: 50, calo: 40, piu: 25, mai: 5 };
+/** Quanto è urgente andarci, da 0 a 100. Chi si è visto nelle ultime due settimane non si propone. */
 export function urgenza(c, oggi) {
   const g = c.vista ? Math.round((new Date(oggi) - new Date(c.vista)) / 86400000) : null;
-  const visto = g == null ? 40 : g < 14 ? -60 : Math.min(40, g / 3);   // mai visto = come uno che non si vede da mesi
-  return Math.max(0, Math.min(100, visto + (c.gruppo === "fermi" ? 45 : c.gruppo === "calo" ? 30 : c.gruppo === "nuovi" ? 10 : 0)));
+  if (g != null && g < 14) return 0;
+  const visto = g == null ? 30 : Math.min(30, g / 3);   // mai visto = come uno che non si vede da mesi
+  return Math.min(100, visto + (CONTA[c.gruppo] ?? 0) + (c.peso ?? 0) * 20);
 }
 
+const VALE = 0.6;
+
 /** Prepara la settimana. `clienti`: [{ i, urgenza }] con `i` = riga della tabella; `giorni`: per ognuno le tappe già
- *  messe (restano) oppure null se quel giorno non si gira. Torna le tappe di ogni giorno, già in ordine. */
-export function prepara({ clienti, giorni, sec, opzioni: o }) {
-  const liberi = new Map(clienti.map((c) => [c.i, c.urgenza])), fine = minuti(o.rientro);
-  const cista = (r) => r.length <= o.quante && orari(strade(r, sec), o).fine <= fine;
+ *  messe (restano) oppure null se quel giorno non si gira; `opzioni`: gli orari di ogni giorno. Torna le tappe, già in ordine. */
+export function prepara({ clienti, giorni, sec, opzioni }) {
+  const liberi = new Map(clienti.map((c) => [c.i, c.urgenza]));
+  const cista = (r, k) => { const o = opzioni[k]; return r.length <= o.quante && orari(strade(r, sec), o).fine <= minuti(o.rientro); };
   const esce = giorni.map((g) => (g ? inOrdine(g, sec) : null));
   for (const g of esce) for (const x of g ?? []) liberi.delete(x);
-  /* un'urgenza vale strada: dieci punti giustificano un paio di minuti in più */
-  const vale = (x) => liberi.get(x) * 14;
+  /* un'urgenza vale strada, e cresce in fretta: per chi non compra più si fa anche un'ora in più, per chi non ha mai comprato meno di dieci minuti */
+  const vale = (x) => liberi.get(x) ** 2 * VALE;
   for (let k = 0; k < esce.length; k++) {
     if (!esce[k] || !liberi.size) continue;
-    let r = esce[k];
+    let r = esce[k]; const { quante } = opzioni[k];
     if (!r.length) {
       /* il centro della giornata: il posto dove, intorno, ci sono più clienti da vedere */
       let m = null, p = -Infinity;
       for (const x of liberi.keys()) {
-        if (!cista([x])) continue;
-        const vicini = [...liberi.keys()].map((y) => vale(y) + 420 - Math.min(sec(x, y), sec(y, x))).filter((v) => v > 0).sort((a, b) => b - a).slice(0, o.quante);
+        if (!cista([x], k)) continue;
+        const vicini = [...liberi.keys()].map((y) => vale(y) + 420 - Math.min(sec(x, y), sec(y, x))).filter((v) => v > 0).sort((a, b) => b - a).slice(0, quante);
         const v = vicini.reduce((a, b) => a + b, 0) - sec(0, x) * .35; if (v > p) { p = v; m = x; }
       }
       if (m == null) continue;
       r = [m]; liberi.delete(m);
     }
-    while (r.length < o.quante) {
+    while (r.length < quante) {
       let m = null, p = -Infinity;
-      for (const x of liberi.keys()) { const i = infila(r, x, sec), v = vale(x) - i.piu; if (v > p) { const q = r.slice(); q.splice(i.dove, 0, x); if (cista(q)) { p = v; m = q; } } }
+      for (const x of liberi.keys()) { const i = infila(r, x, sec), v = vale(x) - i.piu; if (v > p) { const q = r.slice(); q.splice(i.dove, 0, x); if (cista(q, k)) { p = v; m = q; } } }
       if (!m) break;
       const nuovo = m.find((x) => !r.includes(x)); r = m; liberi.delete(nuovo);
     }
@@ -111,11 +116,11 @@ export function prepara({ clienti, giorni, sec, opzioni: o }) {
         if (fissi.has(x)) continue;
         const senza = esce[a].filter((y) => y !== x), qui = costo(esce[a], sec) + costo(esce[b], sec), i = infila(esce[b], x, sec);
         const con = esce[b].slice(); con.splice(i.dove, 0, x);
-        if (senza.length && cista(con) && costo(senza, sec) + costo(con, sec) < qui - 120) { esce[a] = senza; esce[b] = con; ancora = true; break; }
+        if (senza.length && cista(con, b) && costo(senza, sec) + costo(con, sec) < qui - 120) { esce[a] = senza; esce[b] = con; ancora = true; break; }
         const altro = esce[b].find((y) => {
           if (fissi.has(y)) return false;
           const s1 = senza.slice(), s2 = esce[b].filter((z) => z !== y); s1.splice(infila(s1, y, sec).dove, 0, y); s2.splice(infila(s2, x, sec).dove, 0, x);
-          if (costo(s1, sec) + costo(s2, sec) < qui - 120 && cista(s1) && cista(s2)) { esce[a] = s1; esce[b] = s2; return true; }
+          if (costo(s1, sec) + costo(s2, sec) < qui - 120 && cista(s1, a) && cista(s2, b)) { esce[a] = s1; esce[b] = s2; return true; }
           return false;
         });
         if (altro != null) { ancora = true; break; }
