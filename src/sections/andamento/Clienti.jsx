@@ -63,7 +63,7 @@ export default function Clienti({ filtri, setFiltri, caricati, vista, setVista, 
       <section className="and-scheda">
         <div className="and-cerca">
           <Icon name="search" size={18} color="var(--text-muted)" />
-          <input type="search" className="and-campo" value={testo} onChange={(e) => azzera(setTesto)(e.target.value)} placeholder="Nome, codice o città" aria-label="Cerca un cliente" />
+          <input type="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="search" className="and-campo" value={testo} onChange={(e) => azzera(setTesto)(e.target.value)} placeholder="Nome, numero o città" aria-label="Cerca un cliente" />
         </div>
         <div className="and-gruppi" role="group" aria-label="Quali clienti">
           {gruppi.filter((g) => g.id === "tutti" || g.id === scelto || conteggi[g.id]).map((g) => (

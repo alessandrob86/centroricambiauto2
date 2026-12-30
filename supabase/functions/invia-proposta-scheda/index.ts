@@ -97,10 +97,23 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     // Deve essere personale CRA attivo: il controllo sta qui, non nel browser.
-    const { data: dip } = await admin
-      .from("dipendenti")
-      .select("id, nome, cognome, email, ruolo, zone(nome)")
+    const CAMPI = "id, nome, cognome, email, ruolo, zone(nome)";
+    let { data: dip } = await admin
+      .from("dipendenti").select(CAMPI)
       .eq("user_id", user.id).eq("attivo", true).maybeSingle();
+    /* I rappresentanti che hanno solo la loro pagina (rappresentanti.html) non
+       sono collegati alla scheda del personale: l'aggancio sta in `and_solo`, e
+       vale finché hanno la password di Andamento per il ruolo che hanno adesso. */
+    if (!dip) {
+      const { data: solo } = await admin.from("and_solo").select("dipendente_id").eq("user_id", user.id).maybeSingle();
+      if (solo) {
+        const [{ data: d }, { data: a }] = await Promise.all([
+          admin.from("dipendenti").select(CAMPI).eq("id", solo.dipendente_id).eq("attivo", true).maybeSingle(),
+          admin.from("and_accessi").select("ruolo").eq("dipendente_id", solo.dipendente_id).maybeSingle(),
+        ]);
+        if (d && a && a.ruolo === (d as any).ruolo) dip = d;
+      }
+    }
     if (!dip) return json({ error: "solo il personale CRA può inviare proposte" }, 403);
 
     const { data: scheda } = await admin
@@ -139,7 +152,13 @@ Deno.serve(async (req: Request) => {
         console.error("invia-proposta-scheda: affido", erroreAffido);
         return json({ error: "non riesco a controllare i tuoi clienti: riprova" }, 500);
       }
-      if (!affido) return json({ error: "questo cliente non è in carico a te" }, 403);
+      if (!affido) {
+        /* I clienti si seguono anche per zona o per codice unito: la regola è
+           quella di Andamento, e la dice il database. Se la funzione non c'è
+           ancora vale solo l'affido diretto, com'era prima. */
+        const { data: segue } = await admin.rpc("rap_segue", { p_dipendente: dip.id, p_officina: officina_id });
+        if (segue !== true) return json({ error: "questo cliente non è in carico a te" }, 403);
+      }
     }
 
     const RESEND = Deno.env.get("RESEND_API_KEY_CRA");

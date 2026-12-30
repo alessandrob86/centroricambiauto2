@@ -5,21 +5,23 @@ import { Logo } from "../components/ds/Logo.jsx";
 import { supabase } from "../lib/supabase.js";
 import { useAuth } from "../lib/auth.jsx";
 import { LINK, RICORDA } from "../lib/ritorno.js";
-import Andamento from "../sections/andamento/index.jsx";
+import { puoUscire } from "../lib/guardia.js";
+import Rappresentanti from "../sections/rappresentanti/index.jsx";
 import * as api from "../sections/andamento/api.js";
 import { Attesa } from "../sections/andamento/comuni.jsx";
 
 const { useState, useEffect, useCallback } = React;
 
 /* ============================================================
-   LA PAGINA A PARTE PER I RAPPRESENTANTI: solo «Andamento», solo i loro clienti.
+   LA PAGINA A PARTE PER I RAPPRESENTANTI: andamento, promozioni e giro visite, solo dei loro clienti.
 
    L'account nato qui non è personale del sito e non è un cliente: nel database
    apre quest'area e nient'altro (team/sql/andamento_pagina_rappresentanti.sql).
    ============================================================ */
 
 const RITORNO = `${window.location.origin}/`;   // la home rimanda qui: vedi lib/ritorno.js
-const rotta = () => { const h = window.location.hash.replace(/^#\/?/, ""); return /[=&]/.test(h) ? "" : h; };
+/* I collegamenti salvati quando qui c'era solo l'andamento («#/cliente/…») portano ancora al posto giusto. */
+const rotta = () => { const h = window.location.hash.replace(/^#\/?/, ""); return !h || /[=&]/.test(h) ? "" : /^(andamento|promozioni|giro)(\/|$)/.test(h) ? h : `andamento/${h}`; };
 
 function inItaliano(e) {
   const m = String(e?.message ?? e ?? "").toLowerCase();
@@ -44,27 +46,38 @@ export default function Pagina() {
     window.addEventListener("hashchange", cambia);
     return () => window.removeEventListener("hashchange", cambia);
   }, []);
-  const vai = useCallback((dove) => { window.location.hash = `/${dove.replace(/^andamento\/?/, "")}`; }, []);
-  const esci = async () => { await api.esci().catch(() => {}); await signOut(); setNuova(false); window.location.hash = "/"; };
+  const vai = useCallback((dove) => { if (puoUscire()) window.location.hash = `/${dove.replace(/^rappresentanti\/?/, "")}`; }, []);
+  const esci = async () => { if (!puoUscire()) return; await api.esci().catch(() => {}); await signOut(); setNuova(false); window.location.hash = "/"; };
 
+  /* dentro, la testata è quella scura di «Rappresentanti», con il marchio e «Esci» */
+  if (!loading && user && !nuova) {
+    return (
+      <main className="rap-dentro">
+        <Rappresentanti key={user.id} onNavigate={vai} tab={tab} nonAncora={(riprova) => <><Testata esci={esci} /><NonAncora email={user.email} riprova={riprova} /></>}
+          prima={<Logo variant="testata" fondo="scuro" height={34} />} dopo={<button type="button" className="rv-esci" onClick={esci}><Icon name="log-out" size={16} /> Esci</button>} />
+      </main>
+    );
+  }
   return (
     <>
-      <header className="rap-testata">
-        <Container className="rap-riga">
-          <Logo variant="testata" fondo="chiaro" height={34} />
-          {user && <button type="button" className="and-btn leggero piccolo" onClick={esci}><Icon name="log-out" size={15} /> Esci</button>}
-        </Container>
-      </header>
+      <Testata esci={user ? esci : null} />
       <main>
         {loading ? <Cornice><Attesa testo="Un momento…" /></Cornice>
           : !user ? <Cornice><Accesso /></Cornice>
-            : nuova ? <Cornice><PasswordNuova onFatto={() => setNuova(false)} /></Cornice>
-              : <Andamento key={user.id} onNavigate={vai} tab={tab} nonAncora={(riprova) => <NonAncora email={user.email} riprova={riprova} />} />}
+            : <Cornice><PasswordNuova onFatto={() => setNuova(false)} /></Cornice>}
       </main>
     </>
   );
 }
 
+const Testata = ({ esci }) => (
+  <header className="rap-testata">
+    <Container className="rap-riga">
+      <Logo variant="testata" fondo="chiaro" height={34} />
+      {esci && <button type="button" className="and-btn leggero piccolo" onClick={esci}><Icon name="log-out" size={15} /> Esci</button>}
+    </Container>
+  </header>
+);
 const Cornice = ({ children }) => <section className="and-radice and-porta"><Container>{children}</Container></section>;
 const Errore = ({ children }) => (children ? <p className="and-errore" role="alert"><Icon name="alert-circle" size={15} /> <span>{children}</span></p> : null);
 
@@ -147,7 +160,7 @@ function Accesso() {
   return (
     <form className="and-scheda and-ingresso" onSubmit={manda}>
       <span className="and-lucchetto"><Icon name="users" size={26} color="var(--cra-gold)" /></span>
-      <h1>L'andamento dei tuoi clienti</h1>
+      <h1>I tuoi clienti</h1>
       {modo !== "persa" && (
         <div className="and-quali rap-modi" role="group" aria-label="Hai già un accesso?">
           <button type="button" className={modo === "entra" ? "on" : ""} aria-pressed={modo === "entra"} onClick={() => cambia("entra")}>Entra</button>

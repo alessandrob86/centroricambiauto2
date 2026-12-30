@@ -7,7 +7,7 @@
 @import "../styles/site.css";
 @import "../styles/telefono.css";
 
-/* La pagina a parte dei rappresentanti: solo l'intestazione e l'ingresso. Il resto è di «Andamento». */
+/* La pagina a parte dei rappresentanti: solo l'intestazione e l'ingresso. Il resto è di «Rappresentanti». */
 body { background: var(--char-50, #f6f7f6); }
 .rap-testata { background: #fff; border-bottom: 1px solid var(--border-subtle, #e2e5e3); font-family: var(--font-body, inherit); }
 .rap-riga { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding-top: 8px !important; padding-bottom: 8px !important; }
@@ -16,5 +16,5 @@ body { background: var(--char-50, #f6f7f6); }
 .rap-email { overflow-wrap: anywhere; }
 .rap-testo { align-self: center; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--text-strong); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* Qui c'è già «Esci», che chiude tutto: due pulsanti quasi uguali confondono. */
-.rap-testata ~ main .and-chiudi { display: none; }
-.rap-testata ~ main .and-testata-riga { padding-top: 14px; }
+.rap-dentro .and-chiudi { display: none; }
+.rap-dentro .and-testata-riga { padding-top: 14px; }

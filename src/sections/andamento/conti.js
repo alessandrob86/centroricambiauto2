@@ -1,5 +1,6 @@
 /* I conti di «Andamento», senza React: si provano da soli. */
 import { MESI, MESI_CORTI } from "./leggi.js";
+import { trovaClienti } from "../../lib/trovaClienti.js";
 
 const interi = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
 const centesimi = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
@@ -242,11 +243,11 @@ export function classifica(clienti, quanti = 5) {
   };
 }
 
-const semplice = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const COME = (c) => ({ nome: c.nome, codici: [c.codice, ...(c.vecchi ?? [])], citta: [c.citta, ...(c.agenti ?? [])].filter(Boolean).join(" ") });
+/** Per nome, numero, città o rappresentante. Chi gli somiglia si propone solo se nessuno è scritto così. */
 export function cerca(clienti, testo) {
-  const parole = semplice(testo).split(/\s+/).filter(Boolean);
-  if (!parole.length) return clienti;
-  return clienti.filter((c) => { const s = semplice(`${c.codice} ${(c.vecchi ?? []).join(" ")} ${c.nome} ${c.citta ?? ""} ${(c.agenti ?? []).join(" ")}`); return parole.every((p) => s.includes(p)); });
+  const r = trovaClienti(clienti, testo, COME);
+  return r.esatti ? r.lista.slice(0, r.esatti) : r.lista;
 }
 
 /** Le tacche dell'asse: da zero a un numero tondo sopra il massimo. */

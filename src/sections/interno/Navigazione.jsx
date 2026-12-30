@@ -93,7 +93,7 @@ export function TestataInterna({ sezioni, qui, vai, bollo = 0, persona = null, s
 }
 
 /* Sul telefono la navigazione sta in basso, dove arriva il pollice: poche
-   voci sempre uguali, e «Altro» che apre un elenco grande con tutto il resto. */
+   voci sempre uguali, e «Menu» che apre un elenco grande con tutto il resto. */
 export function BarraGiu({ sezioni, qui, vai, vaiProfilo = null, bollo = 0 }) {
   const [altro, setAltro] = useState(false);
   const { fisse, altre } = barraTelefono(sezioni);
@@ -124,7 +124,8 @@ export function BarraGiu({ sezioni, qui, vai, vaiProfilo = null, bollo = 0 }) {
               transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}>
               {altre.map((s) => (
                 <div key={s.codice} className="nav-int-foglio-gruppo">
-                  <span className="nav-int-foglio-titolo"><Icon name={s.icona} size={15} /> {s.nome}</span>
+                  {/* una sezione con una voce sola che si chiama uguale: il nome si scrive una volta */}
+                  {(s.voci.length > 1 || s.voci[0].nome !== s.nome) && <span className="nav-int-foglio-titolo"><Icon name={s.icona} size={15} /> {s.nome}</span>}
                   {s.voci.map((v) => (
                     <button key={rotta(v)} type="button" className={`nav-int-foglio-voce ${dove?.voce === v ? "on" : ""}`} onClick={() => scegli(v)}>
                       {v.nome}
@@ -175,7 +176,7 @@ export function BarraGiu({ sezioni, qui, vai, vaiProfilo = null, bollo = 0 }) {
             <Icon name="menu" size={20} />
             {bollo > 0 && <span className="dip-giu-bollo">{bollo}</span>}
           </span>
-          <span className="dip-giu-nome">Altro</span>
+          <span className="dip-giu-nome">Menu</span>
         </button>
       </nav>
     </React.Fragment>

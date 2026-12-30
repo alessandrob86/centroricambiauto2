@@ -18,11 +18,11 @@ const Store = React.lazy(() => import("./sections/Store.jsx").then((m) => ({ def
 const StoreProduct = React.lazy(() => import("./sections/StoreProduct.jsx").then((m) => ({ default: m.StoreProduct })));
 const Admin = React.lazy(() => import("./sections/Admin.jsx").then((m) => ({ default: m.Admin })));
 const Interno = React.lazy(() => import("./sections/Interno.jsx").then((m) => ({ default: m.Interno })));
-const Andamento = React.lazy(() => import("./sections/andamento/index.jsx"));
+const Rappresentanti = React.lazy(() => import("./sections/rappresentanti/index.jsx"));
 
 const { useState, useEffect, useRef } = React;
 
-const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "store", "admin", "interno", "andamento"];
+const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "store", "admin", "interno", "rappresentanti"];
 
 /* Route = { page, param }: tre pagine portano un segmento parametro
    (#/admin/<pannello> apre il back-office già sul pannello giusto).
@@ -33,8 +33,11 @@ const PAGES = ["home", "contatti", "chisiamo", "privacy", "cookie", "login", "st
    supabase-js consuma i token dal fragment per conto suo. */
 function routeFromHash() {
   const h = window.location.hash.replace(/^#\/?/, "");
-  const [base, ...rest] = h.split("/");
-  if ((base === "store" || base === "interno" || base === "admin" || base === "andamento") && rest.length) {
+  const [prima, ...rest] = h.split("/");
+  /* «Andamento» oggi sta dentro «Rappresentanti»: i collegamenti di prima valgono ancora. */
+  const base = prima === "andamento" ? "rappresentanti" : prima;
+  if (prima === "andamento") rest.unshift("andamento");
+  if ((base === "store" || base === "interno" || base === "admin" || base === "rappresentanti") && rest.length) {
     return { page: base, param: decodeURIComponent(rest.join("/")) };
   }
   return { page: PAGES.includes(base) ? base : "home", param: null };
@@ -87,7 +90,7 @@ export default function App() {
      perché rispondono a domande diverse. */
   useEffect(() => {
     /* L'area privata ha il suo registro: qui non lascia traccia. */
-    if (page === "andamento") return;
+    if (page === "rappresentanti") return;
     const dove = page === "store" ? "cra" : page === "interno" ? "interno" : "vetrina";
     /* Nell'area interna si segna la pagina, non quale cliente si è aperto. */
     tracciaVisita(dove, page === "interno" || page === "admin" ? routeKey(route).split("/").slice(0, 2).join("/") : routeKey(route));
@@ -197,9 +200,9 @@ export default function App() {
             <Interno onNavigate={navigate} tab={route.param} />
           </React.Suspense>
         )}
-        {page === "andamento" && (
+        {page === "rappresentanti" && (
           <React.Suspense fallback={<ComingSoon title="Un momento" loading />}>
-            <Andamento onNavigate={navigate} tab={route.param} />
+            <Rappresentanti onNavigate={navigate} tab={route.param} />
           </React.Suspense>
         )}
       </main>

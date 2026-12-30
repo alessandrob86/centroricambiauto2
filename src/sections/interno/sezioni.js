@@ -25,6 +25,9 @@ export const SEZIONI = [
     { pagina: "admin", codice: "ordini", nome: "Ordini dal negozio", chi: "admin" },
     { pagina: "admin", codice: "attivita", nome: "Accessi al sito", chi: "admin" },
   ] },
+  { codice: "fornitori", nome: "Ordini ai fornitori", icona: "truck", voci: [
+    { pagina: "interno", codice: "ordini_fornitori", nome: "Ordini ai fornitori" },
+  ] },
   { codice: "vendite", nome: "Vendite", icona: "megaphone", voci: [
     { pagina: "interno", codice: "schede", nome: "Materiale e promozioni" },
     { pagina: "interno", codice: "bacheca", nome: "Annunci" },
@@ -44,7 +47,7 @@ export const FUORI_BARRA = new Set(["profilo"]);
 
 /** Le sezioni che questa persona vede, con le sole voci che le spettano.
  *  Un modulo nuovo che nessuno ha ancora messo in una sezione non sparisce:
- *  finisce in «Altre pagine». */
+ *  ha una sezione sua, col suo nome: «Altre pagine» non diceva che cosa c'era. */
 export function sezioniVisibili(schede, { isAdmin = false, puoGestire = false } = {}) {
   const abilitate = new Map((schede ?? []).map((s) => [s.codice, s]));
   const puo = (v) => {
@@ -57,10 +60,7 @@ export function sezioniVisibili(schede, { isAdmin = false, puoGestire = false } 
     .filter((s) => s.voci.length > 0);
   const sistemate = new Set(SEZIONI.flatMap((s) => s.voci).filter((v) => v.pagina === "interno").map((v) => v.codice));
   const orfane = (schede ?? []).filter((s) => !sistemate.has(s.codice) && !FUORI_BARRA.has(s.codice));
-  if (orfane.length) {
-    out.push({ codice: "altre", nome: "Altre pagine", icona: "menu",
-      voci: orfane.map((s) => ({ pagina: "interno", codice: s.codice, nome: s.nome })) });
-  }
+  for (const s of orfane) out.push({ codice: `solo-${s.codice}`, nome: s.nome, icona: "menu", voci: [{ pagina: "interno", codice: s.codice, nome: s.nome }] });
   return out;
 }
 
@@ -78,7 +78,7 @@ export function doveSono(sezioni, qui) {
 /** L'indirizzo di una voce, per `onNavigate`. */
 export const rotta = (v) => `${v.pagina}/${v.codice}`;
 
-/** Le voci fisse in basso sul telefono; tutto il resto sta in «Altro». */
+/** Le voci fisse in basso sul telefono; tutto il resto sta in «Menu». */
 const IN_BASSO = ["mia", "banco", "clienti"];
 
 export function barraTelefono(sezioni) {

@@ -7,7 +7,8 @@
   font-size: 22px; line-height: 1.1; color: var(--text-strong);
 }
 
-.nav-int-sezioni { flex: 1 1 auto; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 3px; margin: -3px; }
+/* se non ci stanno vanno a capo: una sezione fuori dalla riga non la trova nessuno */
+.nav-int-sezioni { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .nav-int-sezione {
   flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 16px; cursor: pointer;
   border: 0; border-radius: var(--radius-md, 6px); background: transparent; color: var(--text-strong);
@@ -36,6 +37,8 @@
 }
 .nav-int-io b { display: block; font-family: var(--font-brand); font-size: 15px; color: var(--text-strong); }
 .nav-int-io:hover b, .nav-int-io.on b { color: var(--cra-red); }
+@media (max-width: 1440px) { .nav-int-riga { gap: 10px; } .nav-int-sezioni { gap: 2px; } .nav-int-sezione { padding: 8px 10px; font-size: 15px; } }
+@media (max-width: 1100px) { .nav-int-sezione { padding: 8px 7px; gap: 6px; } }
 @media (max-width: 1180px) { .nav-int-io > span:first-child:not(.dip-faccia):not(.nav-int-iniziali) { display: none; } }
 
 .nav-int-tasti { flex: none; display: inline-flex; gap: 4px; }
@@ -56,7 +59,7 @@
   @keyframes nav-int-entra { from { transform: translateY(8px); } to { transform: none; } }
 }
 
-/* ── «Altro» sul telefono: un elenco grande ─────────────────────────────── */
+/* ── «Menu» sul telefono: un elenco grande ─────────────────────────────── */
 .nav-int-foglio {
   position: fixed; left: 0; right: 0; z-index: 62; bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   max-height: calc(100dvh - 140px); overflow-y: auto; display: grid; gap: 12px; padding: 16px 14px;

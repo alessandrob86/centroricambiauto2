@@ -78,8 +78,8 @@ function MobileEcomRows({ go }) {
         </button>
       )}
       {andamento && (
-        <button onClick={() => go("andamento")} style={row()}>
-          <Icon name="lock" size={17} color="var(--cra-gold)" /> Andamento
+        <button onClick={() => go("rappresentanti")} style={row()}>
+          <Icon name="route" size={17} color="var(--cra-gold)" /> Rappresentanti
         </button>
       )}
       {isAdmin && !isStaff && (
@@ -151,7 +151,7 @@ function EcomMenu({ go }) {
           <EcomItem href={B2B_URL} icon="cog">B2B Ricambi</EcomItem>
           {isActive && <EcomItem onClick={() => pick("store")} icon="store">CRA Store</EcomItem>}
           {isStaff && <EcomItem onClick={() => pick("interno")} icon="users">Area interna</EcomItem>}
-          {andamento && <EcomItem onClick={() => pick("andamento")} icon="lock">Andamento</EcomItem>}
+          {andamento && <EcomItem onClick={() => pick("rappresentanti")} icon="route">Rappresentanti</EcomItem>}
           {isAdmin && !isStaff && <EcomItem onClick={() => pick("admin")} icon="shield-check">Admin</EcomItem>}
           <div style={{ height: "1px", background: "var(--char-800)", margin: "6px 0" }} />
           <EcomItem onClick={onLogout} icon="log-out" danger>Logout</EcomItem>
@@ -233,7 +233,7 @@ export function Header({ current, onNavigate }) {
   });
 
   return (
-    <header className={`hdr${current === "home" ? " hdr-casa" : ""}${current === "interno" || current === "admin" || current === "andamento" ? " hdr-interna" : ""}${current === "interno" ? " hdr-piena" : ""}${current === "admin" ? " hdr-larga" : ""}`} style={{
+    <header className={`hdr${current === "home" ? " hdr-casa" : ""}${current === "interno" || current === "admin" || current === "rappresentanti" ? " hdr-interna" : ""}${current === "interno" || current === "rappresentanti" ? " hdr-piena" : ""}${current === "admin" ? " hdr-larga" : ""}`} style={{
       position: "sticky", top: 0, zIndex: 50,
       /* in cima alla home sta sull'oro, senza fondo; poi diventa antracite */
       background: solid ? "rgba(27, 32, 31, 0.97)" : "transparent",
