@@ -4,7 +4,7 @@ import { Button } from "../components/ds/Button.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { Container, ChromeButton, B2B_URL } from "../components/shared.jsx";
 import { useAuth } from "../lib/auth.jsx";
-import l2fLogo from "../assets/brands/l2f.webp";
+import l2fLogo from "../assets/brands/l2f-menu.webp";
 
 /* Voce del dropdown Ecom: <a> per link esterni, <button> per rotte interne. */
 function EcomItem({ href, onClick, icon, iconColor = "var(--cra-gold)", children, danger = false }) {
@@ -176,7 +176,7 @@ function L2FNavButton({ logoHeight = 24, pieno = false }) {
         transform: hover ? "translateY(-1px)" : "none",
         transition: "background var(--dur-base) var(--ease-standard), transform var(--dur-fast) var(--ease-standard)",
       }}>
-      <img src={l2fLogo} alt="L2F" style={{
+      <img src={l2fLogo} alt="L2F" width={130} height={73} style={{
         height: `${logoHeight}px`, width: "auto", display: "block",
         filter: hover ? "drop-shadow(0 0 9px rgba(195,35,39,0.75))" : "none",
         transition: "filter var(--dur-base) var(--ease-standard)",

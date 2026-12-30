@@ -1,7 +1,8 @@
 import React from "react";
-import { supabase } from "./supabase.js";
+import { database, forseDentro } from "./database.js";
 
-const { createContext, useContext, useEffect, useState, useCallback } = React;
+const { createContext, useContext, useEffect, useRef, useState, useCallback } = React;
+const SCOLLEGATO = "Failed to fetch";   // come lo dice il browser quando manca la rete
 
 /**
  * Contesto auth CRA — port del pattern l2f sull'anagrafica condivisa.
@@ -23,13 +24,15 @@ const { createContext, useContext, useEffect, useState, useCallback } = React;
  */
 const AuthContext = createContext(undefined);
 
-export const AuthProvider = ({ children }) => {
+/** `subito`: per le pagine che servono solo a chi entra, e il programma del database ce l'hanno già. */
+export const AuthProvider = ({ children, subito = false }) => {
   const [session, setSession] = useState(null);
   const [officina, setOfficina] = useState(null);
   const [dipendente, setDipendente] = useState(null);
   const [avvio, setAvvio] = useState(null);
   const [andamento, setAndamento] = useState(false);
-  const [loading, setLoading] = useState(true);
+  /* Se di sicuro non è entrato nessuno, non c'è niente da aspettare. */
+  const [loading, setLoading] = useState(forseDentro);
 
   /** Carica in parallelo le due identità possibili dell'utente e il posto
    *  dove vuole atterrare. Le tre domande partono insieme: in fila
@@ -41,6 +44,7 @@ export const AuthProvider = ({ children }) => {
       setAvvio(null);
       return null;
     }
+    const supabase = await database();
     const [off, dip, av] = await Promise.all([
       supabase.from("officine").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("dipendenti").select("*, zone(id, nome)").eq("user_id", userId).eq("attivo", true).maybeSingle(),
@@ -53,10 +57,11 @@ export const AuthProvider = ({ children }) => {
     return dove;
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
+  /* Prende il programma del database e si mette in ascolto degli accessi. Una volta sola:
+     chi arriva dopo (l'accesso, la registrazione) aspetta la stessa partenza. */
+  const partenza = useRef(null), smonta = useRef(null);
+  const parti = useCallback(() => (partenza.current ??= database().then((supabase) => {
     supabase.auth.getSession().then(async ({ data }) => {
-      if (!mounted) return;
       setSession(data.session);
       await loadProfilo(data.session?.user?.id);
       setLoading(false);
@@ -65,11 +70,23 @@ export const AuthProvider = ({ children }) => {
       setSession(s);
       loadProfilo(s?.user?.id);
     });
+    smonta.current = () => sub.subscription.unsubscribe();
+    return supabase;
+  }).catch((e) => { partenza.current = null; throw e; })), [loadProfilo]);
+
+  useEffect(() => {
+    let vivo = true, sveglia;
+    /* Se la rete cade proprio ora si riprova: dire «non sei entrato» sarebbe una bugia. */
+    const prova = () => { if (vivo) parti().catch((e) => { console.error("Accesso:", e); sveglia = setTimeout(prova, 3000); }); };
+    const calma = () => { sveglia = setTimeout(prova, 1500); };
+    if (subito || forseDentro()) prova();
+    else if (document.readyState === "complete") calma();
+    else window.addEventListener("load", calma, { once: true });
     return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
+      vivo = false; clearTimeout(sveglia); window.removeEventListener("load", calma);
+      smonta.current?.(); smonta.current = null; partenza.current = null;
     };
-  }, [loadProfilo]);
+  }, [parti, subito]);
 
   /* Il pulsante «Andamento» compare solo a chi ha ricevuto la password di
      quell'area. Si chiede dopo, senza far aspettare la pagina, e solo per i
@@ -80,7 +97,7 @@ export const AuthProvider = ({ children }) => {
     setAndamento(false);
     if (!idDip || !["admin", "manager", "finanza", "rappresentante"].includes(ruoloDip)) return undefined;
     let vivo = true;
-    supabase.rpc("and_stato").then(({ data }) => { if (vivo) setAndamento(!!data); }, () => {});
+    database().then((supabase) => supabase.rpc("and_stato")).then(({ data }) => { if (vivo) setAndamento(!!data); }, () => {});
     return () => { vivo = false; };
   }, [idDip, ruoloDip]);
 
@@ -89,12 +106,16 @@ export const AuthProvider = ({ children }) => {
      accesso deve sapere subito dove mandare la persona, altrimenti la
      manda in home e basta. */
   const signIn = useCallback(async (email, password) => {
+    const supabase = await parti().catch(() => null);
+    if (!supabase) return { error: SCOLLEGATO };
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
     return { avvio: await loadProfilo(data.user?.id) };
-  }, [loadProfilo]);
+  }, [loadProfilo, parti]);
 
   const signUp = useCallback(async (d) => {
+    const supabase = await parti().catch(() => null);
+    if (!supabase) return { error: SCOLLEGATO };
     // I dati officina viaggiano nei user_metadata: un trigger DB crea la riga
     // officine (stato 'in_attesa') alla creazione utente, senza problemi di RLS.
     // origine:'cra' fa sì che all'attivazione si accenda cra_abilitata.
@@ -127,20 +148,23 @@ export const AuthProvider = ({ children }) => {
     }
     // Nessuna sessione → è richiesta la conferma email prima del login.
     return { needsConfirm: true };
-  }, [loadProfilo]);
+  }, [loadProfilo, parti]);
 
   /** Rimanda l'email di conferma: il codice è già stato usato, quindi non ci si può registrare da capo. */
   const rimandaConferma = useCallback(async (email) => {
+    const supabase = await parti().catch(() => null);
+    if (!supabase) return { error: SCOLLEGATO };
     const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/#/login` } });
     return error ? { error: error.message } : {};
-  }, []);
+  }, [parti]);
 
   const signOut = useCallback(async () => {
+    const supabase = await parti();
     if (andamento) await supabase.rpc("and_esci").then(() => {}, () => {});   // chi esce dal sito richiude anche l'area
     await supabase.auth.signOut();
     setOfficina(null);
     setDipendente(null);
-  }, [andamento]);
+  }, [andamento, parti]);
 
   const refreshOfficina = useCallback(
     () => loadProfilo(session?.user?.id),
@@ -210,7 +234,7 @@ export const AuthProvider = ({ children }) => {
 export async function controllaInvito(codice) {
   const c = String(codice ?? "").trim();
   if (c.length < 9) return { valido: false, per: null };
-  const { data, error } = await supabase.rpc("invito_valido", { p_codice: c });
+  const { data, error } = await database().then((supabase) => supabase.rpc("invito_valido", { p_codice: c })).catch((e) => ({ error: e }));
   if (error) return { valido: false, per: null, muto: true };
   return data ?? { valido: false, per: null };
 }

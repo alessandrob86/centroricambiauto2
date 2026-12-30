@@ -19,6 +19,9 @@ import { Spiega } from "./interno/Spiega.jsx";
 import { ricordaSchede } from "./interno/moduli.js";
 import { FinestraInvio } from "./interno/FinestraInvio.jsx";
 import WidgetClienti from "./clienti/WidgetClienti.jsx";
+import { quantoManca } from "./clienti/conti.js";
+import { differenze, giornoDi, pezziPrezzo } from "./promozioni/conti.js";
+import { possoCreareImmagini } from "./promozioni/api.js";
 
 /* La scheda Lubrificanti è grande e serve a chi lavora sui lubrificanti: si scarica solo
    quando la si apre. Lo stesso vale per Ricambi; il suo riquadro del Desk invece è
@@ -29,6 +32,8 @@ const Clienti = React.lazy(() => import("./clienti/index.jsx"));
 /* Gli ordini ai fornitori li usa solo chi è abilitato per nome: si scaricano solo quando si aprono. */
 const OrdiniFornitori = React.lazy(() => import("./ordini/index.jsx"));
 const WidgetOrdini = React.lazy(() => import("./ordini/WidgetOrdini.jsx"));
+/* «Crea l'immagine» delle promozioni: la apre solo chi è abilitato. */
+const StudioPromo = React.lazy(() => import("./promozioni/Studio.jsx"));
 
 const { useState, useEffect, useCallback, useMemo, useRef } = React;
 
@@ -1029,7 +1034,7 @@ function ContenutoRiquadro({ codice, dati, taglia, config, vaiA }) {
      Prima si sovrapponevano e sembravano un errore. */
   if (codice === "r_promozioni" || codice === "r_schede") {
     const promo = codice === "r_promozioni";
-    const giorniDa = (s) => (s.valida_a ? Math.ceil((new Date(s.valida_a) - Date.now()) / 86400000) : null);
+    const giorniDa = (s) => quantoManca(s.valida_a).giorni;
     let righe = dati.schede.filter((s) => (promo ? s.inoltrabile : !s.inoltrabile));
 
     if (promo && config?.entro && config.entro !== "tutte") {
@@ -1617,7 +1622,7 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
     tutte: conStato.length,
   }), [conStato]);
 
-  const VUOTA = { titolo: "", descrizione: "", tipo: "promozione", immagine: "", allegato: "", valida_da: "", valida_a: "", stato: "attiva", zone: [], avvisa: true };
+  const VUOTA = { titolo: "", descrizione: "", tipo: "promozione", immagine: "", allegato: "", valida_da: "", valida_a: "", prezzo: "", stato: "attiva", zone: [], avvisa: true };
 
   /* Il modulo di modifica sta in cima alla pagina: se si apre mentre stai
      guardando una scheda in fondo alla griglia, sembra che il pulsante non
@@ -1628,19 +1633,33 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
     setForm({
       id: s.id, titolo: s.titolo ?? "", descrizione: s.descrizione ?? "", tipo: s.tipo,
       immagine: s.immagine ?? "", allegato: s.allegato ?? "", stato: s.stato ?? "attiva",
-      valida_da: s.valida_da ? String(s.valida_da).slice(0, 10) : "",
-      valida_a: s.valida_a ? String(s.valida_a).slice(0, 10) : "",
+      valida_da: giornoDi(s.valida_da), valida_a: giornoDi(s.valida_a),
+      prezzo: prezzoCome(s.prezzo_unitario), prezzoPrima: prezzoCome(s.prezzo_unitario), locandina: s.locandina ?? null,
       zone: s.zone ?? [],
     });
   };
 
+  /* «Crea l'immagine»: compare solo a chi è abilitato in «Chi vede cosa», e solo
+     sulle promozioni. Quello che si scrive lì torna qui, così non si riscrive. */
+  const [puoImmagini, setPuoImmagini] = useState(false), [studio, setStudio] = useState(false);
+  useEffect(() => { if (puoGestire) possoCreareImmagini().then(setPuoImmagini).catch(() => {}); }, [puoGestire]);
+  const promo = !!tipi.find((t) => t.id === form?.tipo)?.inoltrabile;
+  const usaImmagine = ({ immagine, locandina: l }) => {
+    setForm((f) => ({ ...f, immagine, locandina: l, titolo: l.titolo, descrizione: l.descrizione, valida_a: l.scade || f.valida_a, prezzo: l.modo === "prezzo" && l.prezzo ? l.prezzo : f.prezzo }));
+    setStudio(false);
+  };
+  const diverse = form ? differenze(form) : [];
+
   const salva = async () => {
     if (!form?.titolo.trim()) { setErr("Il titolo è obbligatorio."); return; }
+    const prezzo = (form.prezzo ?? "").trim(), letto = pezziPrezzo(prezzo);
+    if (promo && prezzo && prezzo !== form.prezzoPrima && !letto) { setErr("Il prezzo non si legge: scrivilo così, 49,90."); return; }
     setBusy(true); setErr(null);
+    const campi = { ...form, prezzo_unitario: promo && prezzo !== (form.prezzoPrima ?? "") ? letto?.numero ?? null : undefined };
     try {
-      if (form.id) await api.aggiornaScheda(form.id, form, form.zone);
+      if (form.id) await api.aggiornaScheda(form.id, campi, form.zone);
       else {
-        await api.creaScheda({ ...form, creato_da: dipendente?.id }, form.zone);
+        await api.creaScheda({ ...campi, creato_da: dipendente?.id }, form.zone);
         // La notifica è un di più: se il servizio di push fa i capricci la
         // scheda resta pubblicata lo stesso, e si dice cos'è andato storto.
         if (form.avvisa !== false && form.stato === "attiva") {
@@ -1675,7 +1694,8 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
     setBusy(true);
     try {
       const path = await api.caricaFile(file, campo === "immagine" ? "immagini" : "allegati");
-      setForm((f) => ({ ...f, [campo]: path }));
+      /* un'immagine messa a mano non è più quella creata qui */
+      setForm((f) => ({ ...f, [campo]: path, ...(campo === "immagine" ? { locandina: null } : {}) }));
     } catch { setErr("Caricamento del file non riuscito."); }
     finally { setBusy(false); }
   };
@@ -1783,11 +1803,20 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
                     <input type="date" value={form.valida_da} onChange={(e) => setForm({ ...form, valida_da: e.target.value })} /></label>
                   <label className="adm-fld"><span>Valida fino a</span>
                     <input type="date" value={form.valida_a} onChange={(e) => setForm({ ...form, valida_a: e.target.value })} /></label>
-                  <label className="adm-fld">
+                  {promo && (
+                    <label className="adm-fld"><span>Prezzo in euro</span>
+                      <input type="text" inputMode="decimal" value={form.prezzo ?? ""} placeholder="49,90" onChange={(e) => setForm({ ...form, prezzo: e.target.value })} /></label>
+                  )}
+                  <div className="adm-fld">
                     <span>Immagine</span>
-                    <input type="file" accept="image/*" onChange={(e) => carica_file(e.target.files?.[0], "immagine")} />
-                    {form.immagine && <span className="dip-sub">caricata ✓</span>}
-                  </label>
+                    {promo && puoImmagini && (
+                      <button type="button" className="adm-btn" onClick={() => setStudio(true)}>
+                        <Icon name="image-plus" size={16} /> {form.locandina ? "Modifica l'immagine" : "Crea l'immagine"}</button>
+                    )}
+                    <input type="file" accept="image/*" aria-label="Carica un'immagine già pronta" onChange={(e) => carica_file(e.target.files?.[0], "immagine")} />
+                    {form.immagine && <AnteprimaImmagine path={form.immagine} />}
+                    {diverse.length > 0 && <p role="alert" style={{ margin: 0, fontSize: 15, color: "var(--cra-red)" }}>Sull'immagine c'è ancora {diverse.join(", ")}: rifalla o correggi qui.</p>}
+                  </div>
                   <label className="adm-fld">
                     <span>Allegato (PDF)</span>
                     <input type="file" accept=".pdf,.xlsx,.xls,.doc,.docx" onChange={(e) => carica_file(e.target.files?.[0], "allegato")} />
@@ -1839,6 +1868,7 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
               </motion.div>
             )}
           </AnimatePresence>
+          {studio && form && <React.Suspense fallback={null}><StudioPromo form={form} onUsa={usaImmagine} onChiudi={() => setStudio(false)} /></React.Suspense>}
         </div>
       )}
 
@@ -1873,6 +1903,13 @@ function CardCenter({ dipendente, ruolo, puoGestire, curaEducation, zone, setErr
   );
 }
 
+const prezzoCome = (n) => (n == null ? "" : String(n).replace(".", ","));
+/** L'immagine scelta, in piccolo: «caricata ✓» non dice se è quella giusta. */
+function AnteprimaImmagine({ path }) {
+  const url = useUrlFirmato(path);
+  return url ? <img src={url} alt="L'immagine della scheda" style={{ maxWidth: 220, maxHeight: 165, objectFit: "contain", alignSelf: "flex-start", border: "1px solid var(--border-subtle)" }} /> : <span className="dip-sub">caricata ✓</span>;
+}
+
 /* Il passaggio del mouse: la scheda si stacca dalla pagina, la locandina
    respira dentro la sua cornice, una lama rossa attraversa il bordo alto e
    compare l'invito ad aprire. Le parti si muovono insieme perché ereditano
@@ -1892,9 +1929,7 @@ function SchedaCard({ s, i, onApri }) {
   const img = useUrlFirmato(s.immagine);
   /* Una promozione finita non deve gridare quanto una viva: perde il colore
      e resta lì, leggibile, senza rubare l'occhio. */
-  const giorni = s.valida_a && !s.scaduta
-    ? Math.ceil((new Date(s.valida_a) - Date.now()) / 86400000)
-    : null;
+  const giorni = s.scaduta ? null : quantoManca(s.valida_a).giorni;
   return (
     <motion.button className={`dip-scheda ${s.scaduta ? "spenta" : ""}`} onClick={onApri} {...entra(i)}
       variants={CARD_SU} initial="riposo" whileHover="sopra" whileFocus="sopra"

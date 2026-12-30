@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { CHIAVE_ACCESSO } from "./database.js";
 
 /* Progetto Supabase CONDIVISO con il sito L2F: stessa auth, stessa
    anagrafica officine. I flag per-sito (cra_abilitata / l2f_abilitata)
@@ -12,4 +13,4 @@ if (!supabaseUrl || !supabaseKey) {
   throw new Error("Missing Supabase environment variables");
 }
 
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export const supabase = createClient(supabaseUrl, supabaseKey, { auth: { storageKey: CHIAVE_ACCESSO } });

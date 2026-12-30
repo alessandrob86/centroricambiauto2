@@ -1,7 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { useScena, useFermo, mescola } from "./motore.js";
-import logo from "../../assets/brands/l2f.webp";
+import logo from "../../assets/brands/l2f-fascia.webp";
 import officina from "../../assets/photos/l2f-officina.webp";
 import fusto from "../../assets/home/prodotti/fusto.webp";
 import tanica from "../../assets/home/prodotti/tanica.webp";
@@ -28,7 +28,7 @@ export function FasciaL2F() {
       <div className="hm-l2f-sfondo" aria-hidden="true"><img ref={sfondo} src={officina} alt="" loading="lazy" decoding="async" /></div>
       <div className="hm-largo">
         <div className="hm-l2f-testo">
-          <img src={logo} alt="L2F Parts, la linea ricambi premium di Centro Ricambi Auto" className="hm-l2f-logo" />
+          <img src={logo} alt="L2F Parts, la linea ricambi premium di Centro Ricambi Auto" width={330} height={184} loading="lazy" className="hm-l2f-logo" />
           <h2 className="hm-h">L2F, i nostri ricambi per la tua officina</h2>
           <p className="hm-lead">L2F è la linea di ricambi a marchio Centro Ricambi Auto: un programma per le officine aderenti con prodotti selezionati, formazione e servizi per il lavoro di ogni giorno.</p>
           <ul>{PUNTI.map((t) => <li key={t}><Icon name="check" size={18} color="var(--cra-gold)" />{t}</li>)}</ul>

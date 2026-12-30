@@ -1,51 +1,52 @@
 /* Spartan MB — Centro Ricambi Auto brand typeface (geometric sans, League Spartan lineage).
-   Used across the brand: ALL-CAPS heavy weights for the logo & headlines, regular for body. */
+   Used across the brand: ALL-CAPS heavy weights for the logo & headlines, regular for body.
+   I .woff2 sono gli stessi .otf, solo compressi (la licenza OFL non lascia togliere lettere tenendo il nome). */
 
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-Thin.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-Thin.woff2") format("woff2");
   font-weight: 100;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-Light.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-Light.woff2") format("woff2");
   font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-Regular.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-SemiBold.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-SemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-Bold.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-Bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-Extra-Bold.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-Extra-Bold.woff2") format("woff2");
   font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "Spartan MB";
-  src: url("../assets/fonts/SpartanMB-Black.otf") format("opentype");
+  src: url("../assets/fonts/SpartanMB-Black.woff2") format("woff2");
   font-weight: 900;
   font-style: normal;
   font-display: swap;

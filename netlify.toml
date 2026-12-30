@@ -9,3 +9,10 @@
 
 # Le Netlify Functions v2 (export default) vivono in netlify/functions/.
 # Endpoint del form preventivi: /.netlify/functions/send-preventivo
+
+# I file in /assets hanno nel nome un codice che cambia quando cambia il contenuto: il browser può
+# tenerli e non richiederli più. Le pagine .html invece si ricontrollano sempre (è già così di suo).
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

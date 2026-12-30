@@ -6,9 +6,6 @@ import testataScuro from "../../assets/logos/cra35-testata-scuro.svg";
 import testataOro from "../../assets/logos/cra35-testata-oro.svg";
 import orizzontaleChiaro from "../../assets/logos/cra35-orizzontale-chiaro.svg";
 import orizzontaleScuro from "../../assets/logos/cra35-orizzontale-scuro.svg";
-import mark from "../../assets/logos/cra-mark.png";
-
-export { mark as craMark };
 
 const FILE = {
   testata: { chiaro: testataChiaro, scuro: testataScuro, oro: testataOro, misure: [1902, 400] },

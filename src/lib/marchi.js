@@ -1,0 +1,77 @@
+/* I marchi trattati (elenco fornito dall'azienda, giugno 2026). I file stanno in
+   assets/brands/<slug>.svg|png|webp: senza file si vede il nome scritto, e basta
+   aggiungerlo con lo slug giusto perché il logo compaia.
+   dark: true → fondo scuro, per i loghi pubblicati solo in versione bianca. */
+export const MARCHI = [
+  /* L2F è il nostro marchio: l'unico chip cliccabile della fascia → www.l2f.it */
+  { name: "L2F", slug: "l2f", href: "https://www.l2f.it" },
+  { name: "Bosch", slug: "bosch" },
+  /* dark: true → chip charcoal, per i loghi pubblicati solo in versione bianca */
+  { name: "Xenergy", slug: "xenergy", dark: true },
+  { name: "Valeo", slug: "valeo" },
+  { name: "LuK", slug: "luk" },
+  { name: "Sachs", slug: "sachs" },
+  { name: "Brembo", slug: "brembo" },
+  { name: "TRW", slug: "trw" },
+  { name: "Kühner", slug: "kuhner" },
+  { name: "INA", slug: "ina" },
+  { name: "Liqui Moly", slug: "liqui-moly" },
+  { name: "Japanparts", slug: "japanparts" },
+  { name: "Varta", slug: "varta" },
+  { name: "Purflux", slug: "purflux" },
+  { name: "NGK", slug: "ngk" },
+  { name: "MANN-FILTER", slug: "mann-filter" },
+  { name: "Exide", slug: "exide" },
+  { name: "febi", slug: "febi", dark: true },
+  { name: "Gates", slug: "gates" },
+  { name: "Unigom", slug: "unigom" },
+  { name: "Akron Malò", slug: "akron-malo" },
+  { name: "OCAP", slug: "ocap" },
+  { name: "Graf", slug: "graf" },
+  { name: "Saleri", slug: "saleri" },
+  { name: "ContiTech", slug: "contitech" },
+  { name: "MOOG", slug: "moog" },
+  { name: "Meat & Doria", slug: "meat-doria" },
+  { name: "Blue Print", slug: "blue-print", dark: true },
+  { name: "Monroe", slug: "monroe" },
+  { name: "Denso", slug: "denso" },
+  { name: "UFI", slug: "ufi" },
+  { name: "Jrone", slug: "jrone" },
+  { name: "KYB", slug: "kyb" },
+  { name: "Dayco", slug: "dayco" },
+  { name: "Elring", slug: "elring" },
+  { name: "Fasano", slug: "fasano" },
+  { name: "Osram", slug: "osram" },
+  { name: "Philips", slug: "philips" },
+  { name: "Ecotechnics", slug: "ecotechnics" },
+  { name: "Metelli", slug: "metelli" },
+  { name: "Pierburg", slug: "pierburg" },
+  { name: "WIX Filters", slug: "wix" },
+  { name: "Castrol", slug: "castrol" },
+  { name: "FAG", slug: "fag" },
+  { name: "Miraglio", slug: "miraglio" },
+  { name: "Corteco", slug: "corteco" },
+  { name: "FAI", slug: "fai" },
+  { name: "Victor Reinz", slug: "victor-reinz" },
+  { name: "Repsol", slug: "repsol" },
+  { name: "GSP", slug: "gsp" },
+  { name: "Asso Marmitte", slug: "asso-marmitte" },
+  { name: "MTS", slug: "mts" },
+  { name: "Imasaf", slug: "imasaf" },
+  { name: "SNR", slug: "snr" },
+  { name: "Krios", slug: "krios" },
+  { name: "CTR", slug: "ctr" },
+  { name: "Selenia", slug: "selenia" },
+  { name: "Wynn's", slug: "wynns" },
+  { name: "Beru", slug: "beru" },
+  { name: "Textar", slug: "textar" },
+  { name: "LPR", slug: "lpr" },
+  { name: "Errecom", slug: "errecom", dark: true },
+  { name: "Yuasa", slug: "yuasa", dark: true },
+];
+
+/** slug → indirizzo del logo. */
+export const LOGHI = Object.fromEntries(
+  Object.entries(import.meta.glob("../assets/brands/*.{svg,png,webp}", { eager: true, query: "?url", import: "default" }))
+    .map(([path, url]) => [path.split("/").pop().replace(/\.[^.]+$/, ""), url])
+);

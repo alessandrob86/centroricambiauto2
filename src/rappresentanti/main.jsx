@@ -6,5 +6,5 @@ import { AuthProvider } from "../lib/auth.jsx";
 import Pagina from "./Pagina.jsx";
 
 ReactDOM.createRoot(document.getElementById("cra-root")).render(
-  <ErrorBoundary><AuthProvider><Pagina /></AuthProvider></ErrorBoundary>
+  <ErrorBoundary><AuthProvider subito><Pagina /></AuthProvider></ErrorBoundary>
 );

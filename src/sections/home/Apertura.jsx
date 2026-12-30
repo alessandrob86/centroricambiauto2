@@ -27,7 +27,7 @@ const TAN = Math.tan((31 * Math.PI) / 180);   // l'apertura del triangolo nel ma
 
 function Film({ rif }) {
   /* il video si carica solo quando la scena ne ha bisogno: vedi `accendi` */
-  return <video ref={rif} className="hm-film" muted loop playsInline preload="none" poster={locandina} aria-hidden="true" tabIndex={-1} />;
+  return <video ref={rif} className="hm-film" muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} />;
 }
 
 export function Apertura({ onNavigate }) {
@@ -75,7 +75,8 @@ function Viva({ onNavigate }) {
   const sporca = React.useCallback(() => { st.current.disegnato = ""; sveglia(); }, []);
 
   React.useEffect(() => {
-    const parti = () => st.current.cassa?.tutti();
+    /* la foto del magazzino si vede solo in fondo alla scena: viaggia con i fotogrammi, non prima del testo */
+    const parti = () => { st.current.cassa?.tutti(); if (filmVero.current) filmVero.current.poster = locandina; };
     /* il resto dei fotogrammi: al primo segno di movimento, o con calma dopo il caricamento */
     const quando = () => setTimeout(parti, navigator.connection?.saveData ? 60000 : 1200);
     if (document.readyState === "complete") quando(); else window.addEventListener("load", quando, { once: true });
@@ -172,12 +173,12 @@ function Viva({ onNavigate }) {
         <div ref={fondo} className="hm-fondo35" aria-hidden="true" dangerouslySetInnerHTML={{ __html: cifra }} />
         <div ref={rosso} className="hm-rosso" aria-hidden="true" />
         <div className="hm-ruota" aria-hidden="true">
-          <div ref={ombra} className="hm-ombra" />
+          <div ref={ombra} className="hm-ombra" style={{ opacity: 0 }} />{/* la accende la scena, quando sa dov'è la ruota */}
         </div>
         <div ref={film} className="hm-buco" style={{ opacity: 0, visibility: "hidden" }}><Film rif={filmVero} /><div className="hm-velo" aria-hidden="true" /></div>
         <canvas ref={tela} className="hm-tela" aria-hidden="true" />
-        <img ref={(e) => { davanti.current[0] = e; }} className="hm-davanti hm-davanti-a" src={candela} alt="" aria-hidden="true" />
-        <img ref={(e) => { davanti.current[1] = e; }} className="hm-davanti hm-davanti-b" src={pistone} alt="" aria-hidden="true" />
+        <img ref={(e) => { davanti.current[0] = e; }} className="hm-davanti hm-davanti-a" src={candela} alt="" width={290} height={338} aria-hidden="true" />
+        <img ref={(e) => { davanti.current[1] = e; }} className="hm-davanti hm-davanti-b" src={pistone} alt="" width={302} height={462} aria-hidden="true" />
 
         <div ref={(e) => { testi.current[0] = e; }} className="hm-testo hm-apre"><Titolo onNavigate={onNavigate} /></div>
         <div ref={(e) => { testi.current[1] = e; }} className="hm-testo hm-basso" style={{ opacity: 0, visibility: "hidden" }}>

@@ -26,6 +26,10 @@ const { useState, useEffect, useCallback, useRef } = React;
    insieme alla sua pagina. */
 const SOLO_PER_PERSONA = { ordini_fornitori: ["ordini_fornitori", "r_ordini"] };
 const perPersona = (codice) => Object.values(SOLO_PER_PERSONA).some((l) => l.includes(codice));
+/* Non pagine ma funzioni dentro una pagina: stanno in un riquadro a parte, non nella
+   tabella. «Crea l'immagine» serve solo a chi può pubblicare promozioni. */
+const IMMAGINI = "promo_immagini", RUOLI_PROMO = ["manager", "finanza"];
+const inTabella = (m) => !perPersona(m.codice) && !m.funzione_di;
 
 const RUOLI = {
   admin: "Amministratore", manager: "Manager", finanza: "Finanza",
@@ -132,6 +136,20 @@ export function Personale({ setErr }) {
       for (const m of SOLO_PER_PERSONA[modulo]) await api.setPermesso({ modulo: m, dipendenteId: id, abilitato: acceso ? null : true });
       setPermessi(await api.getPermessi());
     } catch { setErr("Non riesco a salvare il permesso."); }
+    finally { setPersonaInCorso(null); }
+  };
+
+  /* «Crea l'immagine»: per ruolo, e per singola persona che batte il ruolo. Un tocco
+     dà il contrario di adesso; se torna uguale al ruolo l'eccezione si toglie. */
+  const immaginiRuolo = (r) => valore(IMMAGINI, r) === "si";
+  const immaginiPersona = (d) => {
+    const sua = permessi.find((x) => x.modulo === IMMAGINI && x.dipendente_id === d.id);
+    return { acceso: sua ? sua.abilitato : immaginiRuolo(d.ruolo), sua: !!sua };
+  };
+  const giraImmagini = async (campi, chiave) => {
+    setPersonaInCorso(chiave);
+    try { await api.setPermesso({ modulo: IMMAGINI, ...campi }); setPermessi(await api.getPermessi()); }
+    catch { setErr("Non riesco a salvare il permesso."); }
     finally { setPersonaInCorso(null); }
   };
 
@@ -324,7 +342,7 @@ export function Personale({ setErr }) {
                 <span>{v}</span>
                 <select value={avvii[k] ?? ""} onChange={(e) => cambiaAvvio(k, e.target.value)}>
                   <option value="">Home del sito</option>
-                  {moduli.filter((m) => m.tipo === "scheda" && m.attivo).map((m) => (
+                  {moduli.filter((m) => m.tipo === "scheda" && m.attivo && !m.funzione_di).map((m) => (
                     <option key={m.codice} value={m.codice}>Area interna · {m.nome}</option>
                   ))}
                 </select>
@@ -356,7 +374,7 @@ export function Personale({ setErr }) {
                 </select>
               </label>
               <div className="adm-perm-elenco">
-                {moduli.filter((m) => !perPersona(m.codice)).map((m) => {
+                {moduli.filter(inTabella).map((m) => {
                   const { scelto, acceso, gira } = permesso(m, ruoloVisto);
                   return (
                     <button key={m.codice} type="button" className={`adm-perm-voce ${acceso ? "si" : "no"}`} onClick={gira}>
@@ -383,7 +401,7 @@ export function Personale({ setErr }) {
                 </tr>
               </thead>
               <tbody>
-                {moduli.filter((m) => !perPersona(m.codice)).map((m) => (
+                {moduli.filter(inTabella).map((m) => (
                   <tr key={m.codice}>
                     <th>
                       {m.nome}
@@ -426,6 +444,30 @@ export function Personale({ setErr }) {
               </tbody>
             </table>
           </div>
+          )}
+
+          {moduli.some((m) => m.codice === IMMAGINI) && (
+            <React.Fragment>
+              <h2 className="adm-sezione-titolo" style={{ marginTop: "var(--space-6)" }}>
+                <Icon name="image-plus" size={14} color="var(--cra-red)" /> Creare le immagini delle promozioni</h2>
+              <Spiega classe="adm-regola">Accende il pulsante <b>«Crea l'immagine»</b> quando si scrive una promozione. Puoi darlo a un ruolo intero oppure a una persona sola: <b>la scelta sulla persona vale più del ruolo</b>. Ogni disegno si paga sul conto OpenAI. L'amministratore ce l'ha sempre; gli altri ruoli non pubblicano promozioni, quindi qui non compaiono.</Spiega>
+              <div className="adm-perm-elenco" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+                {RUOLI_PROMO.map((r) => { const acceso = immaginiRuolo(r); return (
+                  <button key={r} type="button" className={`adm-perm-voce ${acceso ? "si" : "no"}`} aria-pressed={acceso} disabled={personaInCorso === r} onClick={() => giraImmagini({ ruolo: r, abilitato: acceso ? null : true }, r)}>
+                    <span><b>{r === "finanza" ? "Tutta la Finanza" : "Tutti i manager"}</b><span className="adm-sub">ruolo</span></span>
+                    <span className="adm-perm-esito"><Icon name={acceso ? "check" : "x"} size={16} color={acceso ? "#2E7D4F" : "var(--cra-red)"} />{acceso ? "Sì" : "No"}</span>
+                  </button>
+                ); })}
+                {dip.filter((d) => d.attivo && RUOLI_PROMO.includes(d.ruolo))
+                  .sort((x, y) => `${x.nome ?? ""} ${x.cognome ?? ""}`.localeCompare(`${y.nome ?? ""} ${y.cognome ?? ""}`))
+                  .map((d) => { const { acceso, sua } = immaginiPersona(d); return (
+                    <button key={d.id} type="button" className={`adm-perm-voce ${acceso ? "si" : "no"}`} aria-pressed={acceso} disabled={personaInCorso === d.id} onClick={() => giraImmagini({ dipendenteId: d.id, abilitato: !acceso === immaginiRuolo(d.ruolo) ? null : !acceso }, d.id)}>
+                      <span><b>{`${d.nome ?? ""} ${d.cognome ?? ""}`.trim()}</b><span className="adm-sub">{RUOLI[d.ruolo]}{sua ? " · scelto per questa persona" : " · come il ruolo"}</span></span>
+                      <span className="adm-perm-esito"><Icon name={acceso ? "check" : "x"} size={16} color={acceso ? "#2E7D4F" : "var(--cra-red)"} />{acceso ? "Sì" : "No"}</span>
+                    </button>
+                  ); })}
+              </div>
+            </React.Fragment>
           )}
 
           {/* Gli ordini ai fornitori hanno prezzi d'acquisto e condizioni: non si

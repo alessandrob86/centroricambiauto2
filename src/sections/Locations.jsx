@@ -1,6 +1,7 @@
 import React from "react";
-import L from "leaflet";
-import { Logo, craMark } from "../components/ds/Logo.jsx";
+import segnaposto from "../assets/logos/cra-mark-pin.webp";
+import { separa } from "../lib/separa.js";
+import { Logo } from "../components/ds/Logo.jsx";
 import { Button } from "../components/ds/Button.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { Container, B2B_URL } from "../components/shared.jsx";
@@ -49,95 +50,125 @@ const CONTATTI = {
   ],
 };
 
+/* Disegna la mappa nel suo riquadro. Torna la mappa, i segnaposto per sede e come spegnerla. */
+function accendi(L, riquadro, suSede) {
+  /* maxZoom sta sulla mappa: lo sfondo vettoriale, a differenza delle
+     vecchie tessere, non mette un limite e si potrebbe ingrandire all'infinito. */
+  const map = L.map(riquadro, { scrollWheelZoom: false, zoomControl: true, maxZoom: 19 });
+  const segni = {};
+
+  /* Lo sfondo arriva quando la mappa sta per comparire (vedi lib/sfondoMappa.js):
+     chi non scorre fino alle sedi non scarica MapLibre. Senza WebGL2, o se il
+     caricamento fallisce, ripiega sulle tessere standard di OpenStreetMap:
+     meno pulite, ma la mappa resta leggibile. */
+  let spenta = false;
+  const tessereDiRiserva = () => {
+    if (spenta) return;
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+    }).addTo(map);
+  };
+  const caricaSfondo = () => {
+    if (!document.createElement("canvas").getContext("webgl2")) return tessereDiRiserva();
+    import("../lib/sfondoMappa.js")
+      .then(({ sfondoVettoriale }) => sfondoVettoriale())
+      .then((sfondo) => { if (!spenta) sfondo.addTo(map); })
+      .catch(tessereDiRiserva);
+  };
+  const osservatore = "IntersectionObserver" in window
+    ? new IntersectionObserver((voci) => {
+        if (voci.some((v) => v.isIntersecting)) { osservatore.disconnect(); caricaSfondo(); }
+      }, { rootMargin: "600px 0px" })
+    : null;
+  if (osservatore) osservatore.observe(riquadro); else caricaSfondo();
+
+  const icon = L.divIcon({
+    className: "",
+    html: `<div class="cra-pin"><img src="${segnaposto}" alt="" width="28" height="28"></div>`,
+    iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -24],
+  });
+
+  SEDI.forEach((s) => {
+    const m = L.marker(s.coords, { icon }).addTo(map);
+    /* Il popup mostra subito telefono e link indicazioni: il click sul pin
+       NON dirotta più su Google Maps — l'utente sceglie. */
+    const tel = (CONTATTI[s.id] || [])[0];
+    m.bindPopup(
+      `<div style="font-family: var(--font-brand); min-width: 200px">
+         <div style="font-weight:800; text-transform:uppercase; letter-spacing:0.03em; color:var(--char-800)">${s.name}</div>
+         <div style="font-size:12px; color:var(--char-500); margin-top:4px">${s.addr}</div>
+         ${tel ? `<div style="margin-top:8px"><a href="${tel.href}" style="font-weight:800; font-size:13px; color:var(--cra-red); text-decoration:none">${tel.value}</a></div>` : ""}
+         <a href="${s.gmaps}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:10px; font-weight:800; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#fff; background:var(--cra-red); padding:7px 12px; border-radius:4px; text-decoration:none">Apri in Google Maps ↗</a>
+       </div>`
+    );
+    m.on("click", () => suSede(s.id));
+    segni[s.id] = m;
+  });
+
+  /* Da lontano le due sedi di Napoli cadono una sull'altra e sotto il dito se ne prende
+     una sola: si scostano quanto basta. Avvicinandosi tornano al loro posto esatto. */
+  const scosta = () => {
+    const veri = SEDI.map((s) => map.latLngToLayerPoint(s.coords));
+    separa(veri, 48).forEach((p, i) => { const vero = p.x === veri[i].x && p.y === veri[i].y; segni[SEDI[i].id].setLatLng(vero ? SEDI[i].coords : map.layerPointToLatLng(p)); });
+  };
+  map.on("zoom zoomend", scosta);
+
+  const bounds = L.latLngBounds(SEDI.map((s) => s.coords));
+  map.fitBounds(bounds, { padding: [46, 46] });
+  scosta();
+  /* Chi ascolta la pagina deve sapere quale sede è: il disegno da solo non lo dice.
+     Si scrive qui perché prima della prima inquadratura i segnaposto non esistono. */
+  SEDI.forEach((s) => segni[s.id].getElement()?.setAttribute("aria-label", `${s.name}, ${s.addr}`));
+
+  /* Aprire una sede allunga la colonna a sinistra, e con lei il riquadro della
+     mappa. Leaflet si accorge solo dei cambi della finestra: senza avviso lo
+     sfondo resta della misura vecchia e sotto compare una striscia grigia. */
+  const misura = "ResizeObserver" in window ? new ResizeObserver(() => map.invalidateSize()) : null;
+  misura?.observe(riquadro);
+
+  return { map, segni, spegni: () => { spenta = true; osservatore?.disconnect(); misura?.disconnect(); map.remove(); } };
+}
+
+function vola({ map, segni }, s) {
+  map.flyTo(s.coords, 14, { duration: 1.1 });
+  setTimeout(() => segni[s.id]?.openPopup(), 1150);
+}
+
 export function Locations() {
   const mapRef = React.useRef(null);
   const mapObj = React.useRef(null);
-  const markers = React.useRef({});
   const [active, setActive] = React.useState(null);
+  const inVista = React.useRef(null);   // una sede scelta prima che la mappa ci fosse
 
   React.useEffect(() => {
-    if (!mapRef.current || mapObj.current) return;
-    /* maxZoom sta sulla mappa: lo sfondo vettoriale, a differenza delle
-       vecchie tessere, non mette un limite e si potrebbe ingrandire all'infinito. */
-    const map = L.map(mapRef.current, { scrollWheelZoom: false, zoomControl: true, maxZoom: 19 });
-    mapObj.current = map;
-
-    /* Lo sfondo arriva quando la mappa sta per comparire (vedi lib/sfondoMappa.js):
-       chi non scorre fino alle sedi non scarica MapLibre. Senza WebGL2, o se il
-       caricamento fallisce, ripiega sulle tessere standard di OpenStreetMap:
-       meno pulite, ma la mappa resta leggibile. */
-    let spenta = false;
-    const tessereDiRiserva = () => {
-      if (spenta) return;
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 19,
-      }).addTo(map);
-    };
-    const caricaSfondo = () => {
-      if (!document.createElement("canvas").getContext("webgl2")) return tessereDiRiserva();
-      import("../lib/sfondoMappa.js")
-        .then(({ sfondoVettoriale }) => sfondoVettoriale())
-        .then((sfondo) => { if (!spenta) sfondo.addTo(map); })
-        .catch(tessereDiRiserva);
-    };
-    const osservatore = "IntersectionObserver" in window
-      ? new IntersectionObserver((voci) => {
-          if (voci.some((v) => v.isIntersecting)) { osservatore.disconnect(); caricaSfondo(); }
-        }, { rootMargin: "600px 0px" })
+    /* La mappa pesa quanto mezza home e sta in fondo: si prende quando ci si avvicina. */
+    const riquadro = mapRef.current; let spenta = false;
+    const monta = () => import("leaflet")
+      .then(({ default: L }) => {
+        if (spenta) return;
+        mapObj.current = accendi(L, riquadro, setActive);
+        if (inVista.current) vola(mapObj.current, inVista.current);
+      })
+      .catch((e) => console.error("Mappa delle sedi:", e));
+    const osserva = "IntersectionObserver" in window
+      ? new IntersectionObserver((voci) => { if (voci.some((v) => v.isIntersecting)) { osserva.disconnect(); monta(); } }, { rootMargin: "1200px 0px" })
       : null;
-    if (osservatore) osservatore.observe(mapRef.current); else caricaSfondo();
-
-    const icon = L.divIcon({
-      className: "",
-      html: `<div class="cra-pin"><img src="${craMark}" alt=""></div>`,
-      iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -24],
-    });
-
-    SEDI.forEach((s) => {
-      const m = L.marker(s.coords, { icon }).addTo(map);
-      /* Il popup mostra subito telefono e link indicazioni: il click sul pin
-         NON dirotta più su Google Maps — l'utente sceglie. */
-      const tel = (CONTATTI[s.id] || [])[0];
-      m.bindPopup(
-        `<div style="font-family: var(--font-brand); min-width: 200px">
-           <div style="font-weight:800; text-transform:uppercase; letter-spacing:0.03em; color:var(--char-800)">${s.name}</div>
-           <div style="font-size:12px; color:var(--char-500); margin-top:4px">${s.addr}</div>
-           ${tel ? `<div style="margin-top:8px"><a href="${tel.href}" style="font-weight:800; font-size:13px; color:var(--cra-red); text-decoration:none">${tel.value}</a></div>` : ""}
-           <a href="${s.gmaps}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:10px; font-weight:800; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#fff; background:var(--cra-red); padding:7px 12px; border-radius:4px; text-decoration:none">Apri in Google Maps ↗</a>
-         </div>`
-      );
-      m.on("click", () => setActive(s.id));
-      markers.current[s.id] = m;
-    });
-
-    const bounds = L.latLngBounds(SEDI.map((s) => s.coords));
-    map.fitBounds(bounds, { padding: [46, 46] });
-
-    /* Aprire una sede allunga la colonna a sinistra, e con lei il riquadro della
-       mappa. Leaflet si accorge solo dei cambi della finestra: senza avviso lo
-       sfondo resta della misura vecchia e sotto compare una striscia grigia. */
-    const misura = "ResizeObserver" in window ? new ResizeObserver(() => map.invalidateSize()) : null;
-    misura?.observe(mapRef.current);
-
-    return () => { spenta = true; osservatore?.disconnect(); misura?.disconnect(); map.remove(); mapObj.current = null; };
+    if (osserva) osserva.observe(riquadro); else monta();
+    return () => { spenta = true; osserva?.disconnect(); mapObj.current?.spegni(); mapObj.current = null; };
   }, []);
 
   const select = (s) => {
-    setActive(s.id);
-    const map = mapObj.current;
-    if (!map) return;
-    map.flyTo(s.coords, 14, { duration: 1.1 });
-    const mk = markers.current[s.id];
-    if (mk) setTimeout(() => mk.openPopup(), 1150);
+    setActive(s.id); inVista.current = s;
+    if (mapObj.current) vola(mapObj.current, s);
   };
 
   const reset = () => {
-    setActive(null);
-    const map = mapObj.current;
+    setActive(null); inVista.current = null;
+    const map = mapObj.current?.map;
     if (!map) return;
     map.closePopup();
-    map.flyToBounds(L.latLngBounds(SEDI.map((s) => s.coords)), { padding: [46, 46], duration: 1.0 });
+    map.flyToBounds(SEDI.map((s) => s.coords), { padding: [46, 46], duration: 1.0 });
   };
 
   return (

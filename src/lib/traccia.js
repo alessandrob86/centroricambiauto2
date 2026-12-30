@@ -1,4 +1,4 @@
-import { supabase } from "./supabase.js";
+import { database, forseDentro } from "./database.js";
 
 /**
  * Traccia l'attività di chi è LOGGATO. Dei visitatori anonimi non si tiene
@@ -39,11 +39,12 @@ function troppoPresto(chiave) {
 
 /** Registra un fatto. Non attende, non solleva. */
 export function traccia(sito, evento, oggetto = null, dettaglio = {}) {
+  if (!forseDentro()) return;
   /* La sessione si legge dalla memoria del browser: nessuna chiamata di rete
      in più (la stessa lettura la fa comunque supabase prima di ogni rpc). */
-  supabase.auth
-    .getSession()
-    .then(({ data }) => {
+  database()
+    .then(async (supabase) => {
+      const { data } = await supabase.auth.getSession();
       const utente = data?.session?.user?.id;
       if (!utente) return;
       /* Nella chiave c'è anche chi: se nello stesso minuto si esce e rientra

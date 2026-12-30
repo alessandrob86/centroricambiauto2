@@ -31,7 +31,7 @@
 .hm-buco, .hm-film, .hm-velo { inset: 0; width: 100%; height: 100%; }
 .hm-film { position: absolute; object-fit: cover; will-change: transform; }
 .hm-velo { position: absolute; background: linear-gradient(180deg, rgba(20, 24, 23, .34), rgba(20, 24, 23, .30) 40%, rgba(20, 24, 23, .82)); }
-.hm-davanti { left: 0; top: 0; will-change: transform; pointer-events: none; }
+.hm-davanti { left: 0; top: 0; height: auto; will-change: transform; pointer-events: none; }
 .hm-davanti-a { width: clamp(150px, 25vw, 420px); left: -4vw; top: 74vh; }
 .hm-davanti-b { width: clamp(190px, 27vw, 480px); left: auto; right: -10vw; top: 52vh; }
 
@@ -66,9 +66,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .hm-h-apre b { animation: hm-sale 1s var(--ease-out) backwards; }
   .hm-h-apre span:nth-child(2) b { animation-delay: .09s; } .hm-h-apre span:nth-child(3) b { animation-delay: .18s; }
-  .hm-dal, .hm-sotto, .hm-apre .hm-azioni, .hm-apre .hm-mondi { animation: hm-arriva .9s var(--ease-out) .35s backwards; }
+  .hm-dal, .hm-apre .hm-azioni, .hm-apre .hm-mondi { animation: hm-arriva .9s var(--ease-out) .35s backwards; }
+  /* questo si legge dal primo istante: sale, ma non parte invisibile */
+  .hm-apre .hm-sotto { animation: hm-sale-poco .9s var(--ease-out) backwards; }
   .hm-scorri i { animation: hm-goccia 1.9s var(--ease-standard) infinite; }
   @keyframes hm-sale { from { transform: translateY(105%); } }
+  @keyframes hm-sale-poco { from { transform: translateY(26px); } }
   @keyframes hm-arriva { from { transform: translateY(26px); opacity: 0; } }
   @keyframes hm-goccia { from { transform: translateY(-100%); } to { transform: translateY(200%); } }
 }

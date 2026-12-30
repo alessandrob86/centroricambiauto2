@@ -2,14 +2,8 @@ import React from "react";
 import { Header } from "./sections/Header.jsx";
 import { Home } from "./sections/home/index.jsx";
 import { Footer } from "./sections/Locations.jsx";
-import { Contact } from "./sections/Contact.jsx";
-import { About } from "./sections/About.jsx";
-import { Privacy, Cookie } from "./sections/Legal.jsx";
-import { Accedi } from "./sections/Accedi.jsx";
 import { ScrollProgress, BackToTop, Container } from "./components/shared.jsx";
-import { BarraAnnunci } from "./components/BarraAnnunci.jsx";
-import { Campanella } from "./components/Campanella.jsx";
-import { Feedback } from "./components/Feedback.jsx";
+import { useAuth } from "./lib/auth.jsx";
 import { tracciaVisita } from "./lib/traccia.js";
 import { puoUscire } from "./lib/guardia.js";
 
@@ -19,6 +13,29 @@ const StoreProduct = React.lazy(() => import("./sections/StoreProduct.jsx").then
 const Admin = React.lazy(() => import("./sections/Admin.jsx").then((m) => ({ default: m.Admin })));
 const Interno = React.lazy(() => import("./sections/Interno.jsx").then((m) => ({ default: m.Interno })));
 const Rappresentanti = React.lazy(() => import("./sections/rappresentanti/index.jsx"));
+
+/* Le altre pagine pubbliche: non pesano sull'apertura della home, ma si prendono
+   appena il telefono è libero, così toccandole sono già lì. */
+const PUBBLICHE = {
+  contatti: () => import("./sections/Contact.jsx"), chisiamo: () => import("./sections/About.jsx"),
+  legali: () => import("./sections/Legal.jsx"), login: () => import("./sections/Accedi.jsx"),
+};
+const Contact = React.lazy(() => PUBBLICHE.contatti().then((m) => ({ default: m.Contact })));
+const About = React.lazy(() => PUBBLICHE.chisiamo().then((m) => ({ default: m.About })));
+const Privacy = React.lazy(() => PUBBLICHE.legali().then((m) => ({ default: m.Privacy })));
+const Cookie = React.lazy(() => PUBBLICHE.legali().then((m) => ({ default: m.Cookie })));
+const Accedi = React.lazy(() => PUBBLICHE.login().then((m) => ({ default: m.Accedi })));
+
+/* Gli strumenti del personale: chi passa di qui da cliente non li scarica nemmeno. */
+const BarraAnnunci = React.lazy(() => import("./components/BarraAnnunci.jsx").then((m) => ({ default: m.BarraAnnunci })));
+const Campanella = React.lazy(() => import("./components/Campanella.jsx").then((m) => ({ default: m.Campanella })));
+const Feedback = React.lazy(() => import("./components/Feedback.jsx").then((m) => ({ default: m.Feedback })));
+
+function SoloPersonale({ children }) {
+  return useAuth().isStaff ? <React.Suspense fallback={null}>{children}</React.Suspense> : null;
+}
+/* Tiene il posto della pagina che arriva: senza, il fondo del sito salterebbe su e poi giù. */
+const Vuota = () => <section style={{ minHeight: "100vh" }} aria-busy="true" />;
 
 const { useState, useEffect, useRef } = React;
 
@@ -80,6 +97,14 @@ export default function App() {
     setTimeout(() => el.classList.remove("anchor-flash"), 1400);
     return true;
   };
+
+  /* A pagina aperta e ferma si prendono le altre. Se la rete manca, pazienza: si riprova al tocco. */
+  useEffect(() => {
+    let sveglia;
+    const prendi = () => { sveglia = setTimeout(() => Object.values(PUBBLICHE).forEach((f) => f().catch(() => {})), 2500); };
+    if (document.readyState === "complete") prendi(); else window.addEventListener("load", prendi, { once: true });
+    return () => { clearTimeout(sveglia); window.removeEventListener("load", prendi); };
+  }, []);
 
   /* Posizioni di scroll per pagina: il tasto Indietro riporta dov'eri. */
   const scrollPos = React.useRef({});
@@ -174,15 +199,17 @@ export default function App() {
       <ScrollProgress />
       {/* Sopra l'header, su ogni pagina: gli avvisi al personale devono
           arrivare anche a chi in quel momento sta guardando la vetrina. */}
-      <BarraAnnunci onNavigate={navigate} />
+      <SoloPersonale><BarraAnnunci onNavigate={navigate} /></SoloPersonale>
       <Header current={page === "contatti" ? "" : page} onNavigate={navigate} />
       <main id="contenuto">
         {page === "home" && <Home onNavigate={navigate} />}
-        {page === "contatti" && <Contact />}
-        {page === "chisiamo" && <About onNavigate={navigate} />}
-        {page === "privacy" && <Privacy onNavigate={navigate} />}
-        {page === "cookie" && <Cookie onNavigate={navigate} />}
-        {page === "login" && <Accedi onNavigate={navigate} />}
+        <React.Suspense fallback={<Vuota />}>
+          {page === "contatti" && <Contact />}
+          {page === "chisiamo" && <About onNavigate={navigate} />}
+          {page === "privacy" && <Privacy onNavigate={navigate} />}
+          {page === "cookie" && <Cookie onNavigate={navigate} />}
+          {page === "login" && <Accedi onNavigate={navigate} />}
+        </React.Suspense>
         {page === "store" && (
           <React.Suspense fallback={<ComingSoon title="CRA Store" loading />}>
             {route.param
@@ -210,11 +237,11 @@ export default function App() {
       {/* Campanella flottante, fuori dal menu: è uno strumento del personale
           e non deve sporcare la navigazione pubblica. Si nasconde da sola
           per chi non è staff. */}
-      <Campanella onNavigate={navigate} />
+      <SoloPersonale><Campanella onNavigate={navigate} /></SoloPersonale>
       {/* Sopra la campanella, stessa famiglia: la campanella porta le
           notizie dentro, questa le porta fuori. Si nasconde da sola per
           chi non e' staff. */}
-      <Feedback />
+      <SoloPersonale><Feedback /></SoloPersonale>
       <BackToTop />
     </React.Fragment>
   );

@@ -1,5 +1,6 @@
 import { supabase } from "./supabase.js";
 import { chiama } from "./funzioni.js";
+import { inizioGiorno, fineGiorno } from "../sections/promozioni/conti.js";
 
 /* Strato dati del modulo interno (#/interno).
  *
@@ -246,6 +247,11 @@ export async function getConteggiDestinatari() {
   return out;
 }
 
+/* Prezzo e locandina si scrivono solo se il modulo li ha toccati: chi salva
+   altro non deve cancellarli né arrotondarli. */
+const facoltativi = (campi) => Object.fromEntries(["prezzo_unitario", "locandina"].filter((k) => campi[k] !== undefined).map((k) => [k, campi[k]]));
+
+/** Le date arrivano come «2027-01-31»: la scheda vale fino all'ultimo minuto di quel giorno. */
 export async function creaScheda(campi, zone = []) {
   const { data, error } = await supabase
     .from("schede")
@@ -255,8 +261,9 @@ export async function creaScheda(campi, zone = []) {
       tipo: campi.tipo,
       immagine: campi.immagine || null,
       allegato: campi.allegato || null,
-      valida_da: campi.valida_da || null,
-      valida_a: campi.valida_a || null,
+      valida_da: inizioGiorno(campi.valida_da),
+      valida_a: fineGiorno(campi.valida_a),
+      ...facoltativi(campi),
       stato: campi.stato || "attiva",
       creato_da: campi.creato_da ?? null,
     })
@@ -275,8 +282,9 @@ export async function aggiornaScheda(id, campi, zone) {
       tipo: campi.tipo,
       immagine: campi.immagine || null,
       allegato: campi.allegato || null,
-      valida_da: campi.valida_da || null,
-      valida_a: campi.valida_a || null,
+      valida_da: inizioGiorno(campi.valida_da),
+      valida_a: fineGiorno(campi.valida_a),
+      ...facoltativi(campi),
       stato: campi.stato,
       updated_at: new Date().toISOString(),
     })
