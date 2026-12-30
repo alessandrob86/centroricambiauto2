@@ -118,11 +118,12 @@ export default function Pannello({ g, sel, setSel, tappa, setTappa, titolo, onIn
       <footer>
         {g.errore && <p className="rv-errore" role="alert"><Icon name="alert-circle" size={16} /> <span>{g.errore}</span></p>}
         {!telefono && avvisi}
-        {tot.visite === 0 && !g.sporco && !vecchia ? (
+        {tot.visite === 0 && !vecchia ? (
           <>
-            <p>{g.lavoro ?? (mano ? (telefono ? "Apri un giorno e tocca «Aggiungi un cliente»." : "Tocca un cliente sulla mappa, o scrivi il suo nome nella casella in alto.") : "Ti propongo io chi andare a trovare, oppure scegli tu i clienti uno per uno.")}</p>
+            <p>{g.lavoro ?? (g.sporco ? "La settimana è vuota. Salvala così, oppure prepara un altro giro." : mano ? (telefono ? "Apri un giorno e tocca «Aggiungi un cliente»." : "Tocca un cliente sulla mappa, o scrivi il suo nome nella casella in alto.") : "Ti propongo io chi andare a trovare, oppure scegli tu i clienti uno per uno.")}</p>
             <button type="button" className="rv-btn oro grande" disabled={!!g.lavoro} onClick={onSuggerisci}><Icon name="route" size={19} /> Suggerisci un giro</button>
             {!mano && <button type="button" className="rv-btn grande" disabled={!!g.lavoro} onClick={onDaZero}><Icon name="pencil" size={17} /> Crea da zero</button>}
+            {g.sporco && <button type="button" className="rv-btn grande" disabled={!!g.lavoro || conti} onClick={onSalva}>Salva la settimana</button>}
           </>
         ) : (
           <>

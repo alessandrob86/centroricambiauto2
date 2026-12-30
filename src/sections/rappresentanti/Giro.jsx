@@ -2,11 +2,12 @@ import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { Finestra } from "../andamento/comuni.jsx";
 import { impostaGuardia } from "../../lib/guardia.js";
-import { useGiro } from "./useGiro.js";
+import { useGiro, LONTANO } from "./useGiro.js";
 import { sposta, settimanaGiusta, lunediDi } from "./giro.js";
+import Settimane from "./Settimane.jsx";
 import { trovaClienti } from "../../lib/trovaClienti.js";
 import { Casella, righeTrovate, nessunCliente } from "./Cerca.jsx";
-import { nomeSettimana, nomeGiorno, daQuanto, minutiDetti, daControllare, SEGNATI } from "./parole.js";
+import { nomeSettimana, nomeGiorno, giornoNumero, daQuanto, minutiDetti, daControllare, SEGNATI } from "./parole.js";
 import Mappa from "./Mappa.jsx";
 import Pannello from "./Pannello.jsx";
 import InViaggio from "./InViaggio.jsx";
@@ -45,7 +46,7 @@ function Scheda({ g, id, sel, onChiudi, onIndirizzo, onMesso }) {
       <p>{[c.via, c.citta].filter(Boolean).join(", ")}</p>
       {u?.motivo && <p className={`perche ${u.gruppo}`}>{u.motivo}</p>}
       <p>{daQuanto(c.vista, g.oggi)}</p>
-      {gia >= 0 && <p><b>È già nel giro di {nomeGiorno(g.giorni[gia].data)}.</b></p>}
+      {gia >= 0 ? <p><b>È già nel giro di {nomeGiorno(g.giorni[gia].data)}.</b></p> : u?.altrove && <p><b>È già nel giro di {giornoNumero(u.altrove, true)}.</b></p>}
       {k != null && !g.vecchia && (
         <>
           {gia < 0 && piu != null && g.giorni[k].tappe.length > 0 && <p>{piu < 1 ? `È di strada nel giro di ${nomeGiorno(g.giorni[k].data)}` : `Il giro di ${nomeGiorno(g.giorni[k].data)} si allunga di ${minutiDetti(piu)}`}</p>}
@@ -73,16 +74,16 @@ function Dentro({ io, barra, onNavigate, telefono, chi, setChi, persone, persona
   const [prepara, setPrepara] = useState(false);                      // sul telefono: sto cambiando il giro, non lo sto facendo
   const g = useGiro({ chi, filiale: persona ? persona.filiale : io.filiale, lunedi, subito: !telefono || prepara });
   const [sel, setSel] = useState(null), [tappa, setTappa] = useState(null), [scheda, setScheda] = useState(null);
-  const [sede, setSede] = useState(null), [orari, setOrari] = useState(false), [aggiungi, setAggiungi] = useState(null), [testo, setTesto] = useState(""), [lascia, setLascia] = useState(null);
+  const [sede, setSede] = useState(null), [orari, setOrari] = useState(false), [aggiungi, setAggiungi] = useState(null), [testo, setTesto] = useState(""), [lascia, setLascia] = useState(null), [quale, setQuale] = useState(false);
   const [chiede, setChiede] = useState(false), [mano, setMano] = useState(false);   // il giro suggerito, e quello fatto da zero
   const [salta, setSalta] = useState(null), [rinvia, setRinvia] = useState(null), [giornata, setGiornata] = useState(null);   // un giorno che salta, una visita da rimandare, il riepilogo di un giorno
   const casella = useRef(null), radice = useRef(null);
 
   /* si parte dal giorno di oggi, se è in questa settimana */
-  const quale = useRef(null), voluto = useRef(null);
+  const aperta = useRef(null), voluto = useRef(null);
   useEffect(() => {
-    if (!g.pronto || quale.current === lunedi) return;
-    quale.current = lunedi; setTappa(null); setScheda(null); setMano(false);
+    if (!g.pronto || aperta.current === lunedi) return;
+    aperta.current = lunedi; setTappa(null); setScheda(null); setMano(false);
     const oggi = g.giorni.findIndex((d) => d.data === g.oggi), primo = g.giorni.findIndex((d) => d.tappe.length);
     if (voluto.current != null) setSel(voluto.current); else if (telefono) setSel(oggi >= 0 ? oggi : Math.max(0, primo)); else setSel(oggi >= 0 && g.giorni[oggi].tappe.length ? oggi : null);
     voluto.current = null;
@@ -101,6 +102,7 @@ function Dentro({ io, barra, onNavigate, telefono, chi, setChi, persone, persona
   /* in viaggio c'è sempre un giorno davanti: quello scelto, altrimenti oggi o il primo con delle visite */
   const qui = sel ?? Math.max(0, g.giorni.some((d) => d.data === g.oggi) ? g.giorni.findIndex((d) => d.data === g.oggi) : g.giorni.findIndex((d) => d.tappe.length));
   const vaiA = (f) => { if (g.sporco) setLascia(() => f); else f(); };
+  const vaiAllaSettimana = (l) => vaiA(() => setLunedi(l));
 
   /* l'altezza: dal punto in cui comincia fino in fondo allo schermo */
   useEffect(() => {
@@ -135,14 +137,15 @@ function Dentro({ io, barra, onNavigate, telefono, chi, setChi, persone, persona
       {sede && <Sede key={sede} cliente={g.perId.get(sede)} zona={g.zona} partenza={g.partenza} telefono={telefono} prossimo={prossimo(sede)} onProssimo={setSede} onChiudi={() => setSede(null)}
         onCambiato={async () => { const rifatto = await g.indirizzoCambiato(sede); if (rifatto && telefono && !prepara) await g.salva(); }} />}
       {orari && <Orari g={g} onChiudi={() => setOrari(false)} />}
-      {chiede && <Suggerisci g={g} onChiudi={() => setChiede(false)} onFatto={preparala} />}
+      {chiede && <Suggerisci g={g} lunedi={lunedi} onSettimana={vaiAllaSettimana} onChiudi={() => { if (!lascia) setChiede(false); }} onFatto={preparala} />}
+      {quale && <Finestra titolo="Che settimana vuoi vedere?" onChiudi={() => setQuale(false)}><div className="rv-foglio"><Settimane g={g} lunedi={lunedi} onScegli={(l) => { setQuale(false); vaiAllaSettimana(l); }} /></div></Finestra>}
       {salta && <NonPosso g={g} data={salta} lunedi={lunedi} onChiudi={() => setSalta(null)} onFatto={sistemato} />}
       {rinvia && <Rimanda g={g} {...rinvia} lunedi={lunedi} onChiudi={() => setRinvia(null)} onFatto={sistemato} />}
       {giornata != null && g.giorni[giornata] && <Giornata g={g} k={giornata} onChiudi={() => setGiornata(null)} />}
       {aggiungi != null && <Aggiungi g={g} k={aggiungi} onChiudi={() => setAggiungi(null)} />}
       {lascia && (
-        <Finestra titolo="Il giro non è salvato" onChiudi={() => setLascia(null)} piede={<><button type="button" className="rv-btn" onClick={() => { const f = lascia; setLascia(null); f(); }}>Lascia perdere</button><button type="button" className="rv-btn oro" onClick={async () => { const f = lascia; if (await g.salva()) { setLascia(null); f(); } }}>Salva e continua</button></>}>
-          <p>Se cambi settimana adesso, le modifiche si perdono.</p>
+        <Finestra titolo="Il giro non è salvato" onChiudi={() => setLascia(null)} piede={<><button type="button" className="rv-btn" onClick={() => { const f = lascia; setLascia(null); f(); }}>Non salvare</button><button type="button" className="rv-btn oro" onClick={async () => { const f = lascia; if (await g.salva()) { setLascia(null); f(); } }}>Salva e continua</button></>}>
+          <p>Se vai avanti senza salvare, le modifiche si perdono.</p>
           {g.errore && <p className="rv-errore" role="alert"><Icon name="alert-circle" size={16} /> <span>{g.errore}</span></p>}
         </Finestra>
       )}
@@ -155,9 +158,9 @@ function Dentro({ io, barra, onNavigate, telefono, chi, setChi, persone, persona
   );
   const settimane = (
     <div className="rv-settimane">
-      <button type="button" aria-label="Settimana prima" onClick={() => vaiA(() => setLunedi(sposta(lunedi, -7)))}><Icon name="chevron-left" size={18} /></button>
-      <b>{nomeSettimana(lunedi, sposta(lunedi, 4))}</b>
-      <button type="button" aria-label="Settimana dopo" disabled={lunedi >= sposta(lunediDi(new Date()), 84)} onClick={() => vaiA(() => setLunedi(sposta(lunedi, 7)))}><Icon name="chevron-right" size={18} /></button>
+      <button type="button" aria-label="Settimana prima" onClick={() => vaiAllaSettimana(sposta(lunedi, -7))}><Icon name="chevron-left" size={18} /></button>
+      <button type="button" className="nome" aria-haspopup="dialog" title="Scegli la settimana" onClick={() => setQuale(true)}>{nomeSettimana(lunedi, sposta(lunedi, 4))} <Icon name="chevron-down" size={16} /></button>
+      <button type="button" aria-label="Settimana dopo" disabled={lunedi >= sposta(lunediDi(new Date()), 7 * LONTANO)} onClick={() => vaiAllaSettimana(sposta(lunedi, 7))}><Icon name="chevron-right" size={18} /></button>
     </div>
   );
 
@@ -195,7 +198,7 @@ function Dentro({ io, barra, onNavigate, telefono, chi, setChi, persone, persona
             <label><Icon name="search" size={18} /><input ref={casella} type="search" autoComplete="off" spellCheck={false} value={testo} placeholder="Nome o numero da aggiungere" aria-label="Cerca un cliente da aggiungere" onChange={(e) => setTesto(e.target.value)} /></label>
             {trovati.cerca && (
               <ul>
-                {righeTrovate(trovati, (c) => { const gia = g.giorni.find((d) => d.tappe.some((t) => t.officina === c.id)); return <li key={c.id}><button type="button" onClick={() => { setTesto(""); if (c.lat == null) setSede(c.id); else { setTappa(null); setScheda(c.id); } }}><b>{c.nome}</b><span>{c.citta}{gia ? ` · già ${nomeGiorno(gia.data)}` : c.lat == null ? " · indirizzo da trovare" : ""}</span></button></li>; })}
+                {righeTrovate(trovati, (c) => { const gia = g.giorni.find((d) => d.tappe.some((t) => t.officina === c.id)); return <li key={c.id}><button type="button" onClick={() => { setTesto(""); if (c.lat == null) setSede(c.id); else { setTappa(null); setScheda(c.id); } }}><b>{c.nome}</b><span>{c.citta}{gia ? ` · già ${nomeGiorno(gia.data)}` : g.urgenze.get(c.id)?.altrove ? ` · già ${giornoNumero(g.urgenze.get(c.id).altrove, true)}` : c.lat == null ? " · indirizzo da trovare" : ""}</span></button></li>; })}
                 {!trovati.lista.length && <li className="nessuno">{nessunCliente(testo)}</li>}
               </ul>
             )}

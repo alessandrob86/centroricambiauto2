@@ -5,12 +5,13 @@ import { Finestra } from "../andamento/comuni.jsx";
 import { Ingresso } from "../andamento/index.jsx";
 import { minuti, daIso } from "./giro.js";
 import { corto, nomeGiorno, visiteDette } from "./parole.js";
+import Settimane from "./Settimane.jsx";
 import { SCOPI, nomeGruppo, zoneDi, mattina, pomeriggio, daAdesso, postoIn } from "./suggerisci.js";
 
 const { useState, useMemo } = React;
 
 /* ============================================================
-   IL GIRO SUGGERITO — la persona dice chi, dove e quando, il programma sceglie i clienti e mette in fila le visite.
+   IL GIRO SUGGERITO — la persona dice che settimana, chi, dove e quando, il programma sceglie i clienti e mette in fila le visite.
    È già tutto compilato: chi ha fretta preme solo «Prepara il giro».
    ============================================================ */
 
@@ -21,26 +22,31 @@ const cambia = (insieme, x) => { const n = new Set(insieme); if (n.has(x)) n.del
 /** Come comincia un giorno: quello che c'è già scritto, e per oggi da adesso in poi. */
 function inizio(d, o, oggi) {
   const intero = { dalle: o.parti, alle: o.rientro };
-  if (!d.gira) return { come: "no", ...intero };
-  const suo = d.dalle ? { dalle: d.dalle, alle: d.alle } : d.data === oggi && !d.tappe.length ? daAdesso(o) : {};
-  if (!suo) return { come: "no", ...intero };
+  const adesso = d.data === oggi && !d.tappe.length ? daAdesso(o) : {};
+  if (!d.gira || !adesso) return { come: "no", ...intero };
+  const suo = d.dalle ? { dalle: adesso.dalle > d.dalle ? adesso.dalle : d.dalle, alle: d.alle } : adesso;
+  if (suo.dalle && minuti(suo.alle) - minuti(suo.dalle) < 60) return { come: "no", ...intero };
   if (!suo.dalle) return { come: "tutto", ...intero };
   const uguale = (x) => x.dalle === suo.dalle && x.alle === suo.alle;
   return { come: uguale(mattina(o)) ? "mattina" : uguale(pomeriggio(o)) ? "pomeriggio" : "mio", ...suo };
 }
 
-export default function Suggerisci({ g, onChiudi, onFatto }) {
+export default function Suggerisci({ g, lunedi, onSettimana, onChiudi, onFatto }) {
   const { user } = useAuth(), ricordo = g.opzioni.suggerito ?? {};
   const [chi, setChi] = useState(() => (Array.isArray(ricordo.chi) && ricordo.chi.length ? new Set(ricordo.chi) : null));   // null = decide il programma
   const [zone, setZone] = useState(() => new Set(ricordo.zone ?? []));                                                     // vuoto = tutte
   const [quante, setQuante] = useState(g.opzioni.quante), [fermata, setFermata] = useState(g.opzioni.visita), [apri, setApri] = useState(false);
   const o = { ...g.opzioni, quante, visita: fermata }, futuri = g.giorni.map((d, k) => k).filter((k) => g.giorni[k].data >= g.oggi);
   const [quando, setQuando] = useState(() => g.giorni.map((d) => inizio(d, g.opzioni, g.oggi)));
+  /* cambiata la settimana, i giorni ricominciano da come sono in quella; chi, dove e quanto restano scelti */
+  const di = g.pronto ? g.settimana.di : null, [letta, setLetta] = useState(di);
+  if (di && di !== letta) { setLetta(di); setQuando(g.giorni.map((d) => inizio(d, g.opzioni, g.oggi))); }
 
-  const pronti = g.pronto && !g.lavoro && g.gruppi !== undefined, conAcquisti = g.gruppi?.size > 0;
+  const pronti = g.pronto && !g.lavoro && g.gruppi !== undefined && g.piano !== undefined, conAcquisti = g.gruppi?.size > 0;
   /* chi si può proporre: ha un punto sulla mappa e non si è visto da poco */
   const possibili = useMemo(() => g.clienti.filter((c) => c.lat != null && (g.urgenze.get(c.id)?.u ?? 0) > 0), [g.clienti, g.urgenze]);
   const areeTutte = useMemo(() => zoneDi(g.clienti), [g.clienti]), scelte = areeTutte.filter((z) => zone.has(z.nome));
+  const altrove = g.clienti.filter((c) => c.lat != null && g.urgenze.get(c.id)?.altrove).length;
   const gruppoDi = (c) => g.urgenze.get(c.id)?.gruppo ?? "bene";
   /* se la persona non ha mai scelto: prima chi va recuperato, e gli altri solo se servono a riempire la settimana */
   const solito = useMemo(() => {
@@ -59,12 +65,12 @@ export default function Suggerisci({ g, onChiudi, onFatto }) {
 
   const vai = (daCapo) => {
     const insieme = new Set((daCapo ? possibili : liberi).filter((c) => inZona(c) && vaBene(c)).map((c) => c.id));
-    const suggerito = { ...(chi || ricordo.chi ? { chi: [...(chi ?? ricordo.chi)] } : {}), ...(scelte.length ? { zone: scelte.map((z) => z.nome) } : {}) };
+    const suggerito = { ...(chi ? { chi: [...chi] } : {}), ...(scelte.length ? { zone: scelte.map((z) => z.nome) } : {}) };
     onFatto({ fra: insieme, quando: g.giorni.map((_, k) => (futuri.includes(k) ? giorno(k) : null)), opzioni: { quante, visita: fermata, suggerito }, daCapo });
   };
   const aperta = () => { setApri(false); g.rileggiAcquisti(); };
   const fermo = !pronti || !giorni.length || storto != null;
-  const conto = !pronti ? (g.lavoro ?? "Leggo gli acquisti…")
+  const conto = !pronti ? (g.lavoro ?? (g.gruppi === undefined ? "Leggo gli acquisti…" : "Guardo le altre settimane…"))
     : storto != null ? `Controlla l'orario di ${nomeGiorno(g.giorni[storto].data)}.`
     : !giorni.length ? "Scegli almeno un giorno in cui giri."
     : !buoni.length ? "Con queste scelte non c'è nessun cliente da proporre."
@@ -83,6 +89,11 @@ export default function Suggerisci({ g, onChiudi, onFatto }) {
       </div>
     )}>
       <div className="rv-sug rv-foglio alto">
+        <section>
+          <h4>Quale settimana vuoi preparare?</h4>
+          <Settimane g={g} lunedi={lunedi} onScegli={onSettimana} />
+        </section>
+
         <section>
           <h4>Chi vuoi andare a trovare?</h4>
           {g.gruppi === undefined ? <p role="status">Leggo gli acquisti…</p> : conAcquisti ? (
@@ -104,6 +115,8 @@ export default function Suggerisci({ g, onChiudi, onFatto }) {
               {g.porta ? <button type="button" className="rv-btn" onClick={() => setApri(true)}><Icon name="lock" size={17} /> Apri Andamento</button> : !g.gruppi && <button type="button" className="rv-btn" onClick={g.rileggiAcquisti}><Icon name="refresh-cw" size={16} /> Riprova</button>}
             </div>
           )}
+          {pronti && altrove > 0 && <p className="rv-sug-gia">{altrove === 1 ? "Un cliente è già in un'altra settimana: non lo ripropongo." : `${altrove} clienti sono già in altre settimane: non li ripropongo.`}</p>}
+          {g.piano === null && <p className="rv-sug-gia">Non riesco a leggere le altre settimane: potrei riproporti qualcuno che è già in un altro giro.</p>}
         </section>
 
         <section>
@@ -118,7 +131,7 @@ export default function Suggerisci({ g, onChiudi, onFatto }) {
 
         <section>
           <h4>Quando sei libero?</h4>
-          <ul className="rv-sug-giorni">
+          {!g.pronto ? <p role="status">Carico la settimana…</p> : <ul className="rv-sug-giorni">
             {futuri.map((k) => {
               const d = g.giorni[k], q = quando[k], metti = (x) => setQuando(quando.map((y, j) => (j === k ? { ...y, ...x } : y))), mezze = minuti(o.parti) < minuti(o.pranzo) && minuti(o.pranzo) + o.pausa < minuti(o.rientro);
               return (
@@ -140,7 +153,7 @@ export default function Suggerisci({ g, onChiudi, onFatto }) {
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </section>
 
         <section>

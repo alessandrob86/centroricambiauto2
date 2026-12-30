@@ -26,8 +26,10 @@ const chiave = (v) => `${v.officina}|${v.giorno}`;
 const giorniDi = (lunedi, dati) => nuovaSettimana(lunedi).map((g) => ({ ...g, ...(dati?.giorni?.find((x) => x.data === g.data) ?? {}) }));
 /** Come si scrive una settimana nel database: solo quello che serve a rivederla. */
 const daScrivere = ({ opzioni, giorni }) => ({ v: 1, opzioni, giorni: giorni.map(({ data, gira, dalle, alle, tappe, km, guida, fine, ritorno, linea, tardi }) => ({ data, gira, tappe, km, guida, fine, ritorno, linea, ...(dalle && alle ? { dalle, alle } : {}), ...(tardi ? { tardi } : {}) })) });
-/** Fin dove si guarda per trovare posto: tre mesi, come le settimane che si possono aprire. */
-const LONTANO = 12;
+/** Quante settimane avanti si può andare: tre mesi. */
+export const LONTANO = 12;
+/** Di una settimana: quante visite ha, e quali sono ancora da fare. */
+const conta = (giorni, fatte, oggi) => ({ visite: giorni.reduce((a, g) => a + g.tappe.length, 0), daFare: giorni.flatMap((g) => (g.data >= oggi ? idDi(g).filter((id) => !fatte.has(`${id}|${g.data}`)).map((id) => [id, g.data]) : [])) });
 
 export function useGiro({ chi, filiale, lunedi, subito }) {
   const [clienti, setClienti] = useState(null);
@@ -44,6 +46,8 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   const [visite, setVisite] = useState(() => new Set());
   const [extra, setExtra] = useState({});
   const [giroLetture, setGiroLetture] = useState(0);
+  const [piano, setPiano] = useState(undefined);       // lunedì → che cosa c'è già in ogni settimana; null = non si riesce a leggere
+  const toccati = useRef(false);                       // orari o giorni liberi cambiati a mano e non ancora salvati
   const zona = useMemo(() => (clienti ? qualeZona(clienti, filiale) : null), [clienti, filiale]);
   /* sempre l'ultimo valore, anche dentro un'attesa */
   const ora = useRef({}); ora.current = { clienti, settimana, zona, chi, lunedi };
@@ -90,11 +94,20 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
       if (!vivo) return;
       const d = r.giro?.dati, z = ora.current.zona;
       setVisite(new Set((r.visite ?? []).map(chiave)));
-      const giorni = giorniDi(lunedi, d);
-      setSettimana({ di: `${chi}|${lunedi}|${giroLetture}`, giorni, versione: r.giro?.versione ?? 0, salvatoDa: r.giro?.salvato_da ?? null, opzioni: { ...SOLITO, ...(r.solito ?? {}), ...(d?.opzioni ?? {}) }, z });
+      const giorni = giorniDi(lunedi, d); toccati.current = false;
+      setSettimana({ di: `${chi}|${lunedi}|${giroLetture}`, giorni, salvati: giorni, versione: r.giro?.versione ?? 0, salvatoDa: r.giro?.salvato_da ?? null, opzioni: { ...SOLITO, ...(r.solito ?? {}), ...(d?.opzioni ?? {}) }, z });
     }, (e) => { if (vivo) setErrore(e.message); });
     return () => { vivo = false; };
   }, [chi, lunedi, giroLetture]);
+
+  /* le altre settimane: chi ha già un giro che lo aspetta non si ripropone */
+  useEffect(() => {
+    if (!subito) return undefined;
+    let vivo = true; setPiano(undefined); const primo = lunediDi(new Date()), qui = giornoIso(new Date());
+    Promise.all(Array.from({ length: LONTANO + 1 }, async (_, i) => { const l = sposta(primo, 7 * i), r = await api.giro(l, chi); return [l, conta(giorniDi(l, r.giro?.dati), new Set((r.visite ?? []).map(chiave)), qui)]; }))
+      .then((x) => { if (vivo) setPiano(new Map(x)); }, () => { if (vivo) setPiano(null); });
+    return () => { vivo = false; };
+  }, [subito, chi, giroLetture]);
 
   const perId = useMemo(() => new Map((clienti ?? []).map((c) => [c.id, c])), [clienti]);
   const partenza = useMemo(() => (zona ? settimana?.opzioni.partenza ?? partenzaSolita(filiale, zona) : null), [settimana, zona, filiale]);
@@ -175,7 +188,10 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
 
   /* ---------- chi si potrebbe aggiungere ---------- */
   const oggi = giornoIso(new Date());
-  const urgenze = useMemo(() => new Map((clienti ?? []).map((c) => { const p = gruppi?.get(c.codice); return [c.id, { gruppo: p?.gruppo ?? null, motivo: p?.motivo ?? null, u: urgenza({ vista: c.vista, gruppo: p?.gruppo, peso: p?.peso }, oggi) }]; })), [clienti, gruppi, oggi]);
+  const altrove = useMemo(() => { const m = new Map(); for (const [l, x] of piano ?? []) if (l !== lunedi) for (const [id, data] of x.daFare) if (!m.has(id)) m.set(id, data); return m; }, [piano, lunedi]);
+  /* di una settimana lontana conta com'è messo il cliente quel lunedì, non oggi */
+  const allora = lunedi > oggi ? lunedi : oggi;
+  const urgenze = useMemo(() => new Map((clienti ?? []).map((c) => { const p = gruppi?.get(c.codice); return [c.id, { gruppo: p?.gruppo ?? null, motivo: p?.motivo ?? null, altrove: altrove.get(c.id) ?? null, u: altrove.has(c.id) ? 0 : urgenza({ vista: c.vista, gruppo: p?.gruppo, peso: p?.peso }, allora) }]; })), [clienti, gruppi, altrove, allora]);
   ora.current.urgenze = urgenze; ora.current.gruppi = gruppi;
   const usati = useMemo(() => new Set((settimana?.giorni ?? []).flatMap(idDi)), [settimana]);
   const firmaGiorni = settimana ? settimana.giorni.map((g) => `${g.gira ? 1 : 0}${idDi(g).join()}${g.conti ? "…" : ""}`).join("/") : "";
@@ -201,9 +217,9 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   const passaA = (id, da, a) => { const g = ora.current.settimana.giorni; metti((s) => ({ ...s, giorni: s.giorni.map((x, i) => (i === a ? { ...x, gira: true } : x)) })); return applica({ [da]: idDi(g[da]).filter((x) => x !== id), [a]: [...idDi(g[a]).filter((x) => x !== id), id] }, { ordina: true }); };
   const muovi = (id, k, verso) => { const ids = idDi(ora.current.settimana.giorni[k]), i = ids.indexOf(id), j = i + verso; if (j < 0 || j >= ids.length) return null; [ids[i], ids[j]] = [ids[j], ids[i]]; return applica({ [k]: ids }); };
   const metteInOrdine = (k) => applica({ [k]: idDi(ora.current.settimana.giorni[k]) }, { ordina: true });
-  const giornoLibero = (k, gira) => { metti((s) => ({ ...s, giorni: s.giorni.map((g, i) => (i === k ? { ...g, ...(gira ? {} : VUOTO), dalle: undefined, alle: undefined, gira } : g)) })); setSporco(true); };
+  const giornoLibero = (k, gira) => { toccati.current = true; metti((s) => ({ ...s, giorni: s.giorni.map((g, i) => (i === k ? { ...g, ...(gira ? {} : VUOTO), dalle: undefined, alle: undefined, gira } : g)) })); setSporco(true); };
   const cambiaOpzioni = async (opzioni) => {
-    metti((s) => ({ ...s, opzioni })); setSporco(true);
+    toccati.current = true; metti((s) => ({ ...s, opzioni })); setSporco(true);
     const p = opzioni.partenza ?? partenzaSolita(filiale, ora.current.zona); ora.current.partenza = p;
     const pieni = Object.fromEntries(ora.current.settimana.giorni.map((g, k) => [k, idDi(g)]).filter(([k, ids]) => ids.length && ora.current.settimana.giorni[k].data >= oggi));
     if (Object.keys(pieni).length) await applica(pieni);
@@ -232,13 +248,19 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
       return true;
     } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
   };
-  const svuota = () => { metti((s) => ({ ...s, giorni: s.giorni.map((g) => (g.data >= oggi ? { ...g, ...VUOTO } : g)) })); setSporco(true); };
+  /** Via tutte le visite. Se di questa settimana non c'era ancora niente di salvato non resta niente da salvare. */
+  const svuota = () => {
+    setErrore(null); setAvviso(null); setDisfa(null); metti((s) => ({ ...s, giorni: s.giorni.map((g) => (g.data >= oggi ? { ...g, ...VUOTO, tardi: undefined } : g)) }));
+    setSporco(toccati.current || ora.current.settimana.salvati.some((g) => g.data >= oggi && g.tappe.length > 0));
+  };
+  const segnaPiano = (lunedi, giorni) => setPiano((m) => m && new Map(m).set(lunedi, conta(giorni, visite, oggi)));
 
   const salva = async () => {
-    const s = ora.current.settimana, p = ora.current.partenza; setErrore(null); const l = inizia("Salvo…");
+    const { settimana: s, partenza: p, lunedi: quale } = ora.current; setErrore(null); const l = inizia("Salvo…");
     try {
-      const versione = await api.salvaGiro(ora.current.lunedi, daScrivere({ opzioni: { ...s.opzioni, partenza: p }, giorni: s.giorni }), s.versione, ora.current.chi);
-      if (ora.current.settimana?.di === s.di) { metti((x) => ({ ...x, versione })); setSporco(false); setDisfa(null); }
+      const versione = await api.salvaGiro(quale, daScrivere({ opzioni: { ...s.opzioni, partenza: p }, giorni: s.giorni }), s.versione, ora.current.chi);
+      segnaPiano(quale, s.giorni);
+      if (ora.current.settimana?.di === s.di) { toccati.current = false; metti((x) => ({ ...x, versione, salvati: s.giorni })); setSporco(false); setDisfa(null); }
       return true;
     } catch (e) { setErrore(e.message); return false; } finally { l.fine(); }
   };
@@ -276,8 +298,9 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
       for (const x of fatte) await api.salvaGiro(x.lunedi, daScrivere(x.prima), x.versione, ora.current.chi).catch(() => {});
       throw e;
     }
+    for (const x of lista) segnaPiano(x.lunedi, x.giorni);
     const qui = lista.find((x) => x.lunedi === ora.current.lunedi);
-    if (qui) { metti((s) => ({ ...s, opzioni: qui.opzioni, giorni: qui.giorni, versione: qui.versione })); setSporco(false); }
+    if (qui) { toccati.current = false; metti((s) => ({ ...s, opzioni: qui.opzioni, giorni: qui.giorni, salvati: qui.giorni, versione: qui.versione })); setSporco(false); }
   };
   const calcola = async (w, g, ids, ordina = false) => {
     if (!ids.length) return { ...VUOTO, tardi: undefined };
@@ -394,7 +417,7 @@ export function useGiro({ chi, filiale, lunedi, subito }) {
   };
 
   return {
-    mio: !chi, clienti, perId, zona, settimana, giorni, partenza, opzioni: settimana?.opzioni ?? SOLITO, errore, setErrore, lavoro: pronto ? lavoro : "Carico il giro…", sporco, avviso, setAvviso, disfa, visite, extra, urgenze, usati, gruppi, porta, rileggiAcquisti: () => setLetture((x) => x + 1), oggi,
+    mio: !chi, clienti, perId, zona, settimana, giorni, partenza, opzioni: settimana?.opzioni ?? SOLITO, errore, setErrore, lavoro: pronto ? lavoro : "Carico il giro…", sporco, avviso, setAvviso, disfa, visite, extra, urgenze, usati, piano, gruppi, porta, rileggiAcquisti: () => setLetture((x) => x + 1), oggi,
     vecchia: lunedi < lunediDi(new Date()), pronto, ricarica: () => { setErrore(null); setGiroLetture((x) => x + 1); },
     aggiungi: sePronto(aggiungi), togli: sePronto(togli), passaA: sePronto(passaA), muovi: sePronto(muovi), metteInOrdine: sePronto(metteInOrdine), giornoLibero: sePronto(giornoLibero), cambiaOpzioni: sePronto(cambiaOpzioni),
     prepara: sePronto(prepara), svuota: sePronto(svuota), salva: sePronto(salva), visita, indirizzoCambiato: sePronto(indirizzoCambiato), prossime: sePronto(prossime), dove, nonPosso: sePronto(nonPosso), postiPer: sePronto(postiPer), rimanda: sePronto(rimanda), annulla: sePronto(annulla), conClienti: !!clienti && clientiDi === `${chi}|${giroLetture}`, meta: (id) => metaGoogle(perId.get(id) ?? {}),
