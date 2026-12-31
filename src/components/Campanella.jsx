@@ -34,7 +34,7 @@ const quando = (iso) => {
 };
 
 export function Campanella({ onNavigate }) {
-  const { isStaff, dipendente } = useAuth();
+  const { isStaff, dipendente, ruolo } = useAuth();
   const menoMoto = useReducedMotion();
   const [righe, setRighe] = useState([]);
   /* Aperta o chiusa lo sa avvisi.js: sul telefono la apre la barra in basso. */
@@ -102,7 +102,9 @@ export function Campanella({ onNavigate }) {
     setRighe((prev) => prev.map((x) => (x.id === n.id ? { ...x, letto: true } : x)));
     chiudi();
     // «nuovo cliente in carico» porta alla scheda di quel cliente, non all'elenco
-    if (n.rotta === "interno/clienti" && n.origine_tipo === "cliente" && n.origine_id) onNavigate?.(`${n.rotta}/${n.origine_id}`);
+    // i rappresentanti i loro clienti li hanno in «Rappresentanti»
+    if (n.rotta?.startsWith("interno/clienti") && ruolo === "rappresentante") onNavigate?.("rappresentanti/promozioni");
+    else if (n.rotta === "interno/clienti" && n.origine_tipo === "cliente" && n.origine_id) onNavigate?.(`${n.rotta}/${n.origine_id}`);
     else if (n.rotta) onNavigate?.(n.rotta);
   };
 

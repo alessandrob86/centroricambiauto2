@@ -2,8 +2,8 @@ import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import * as interno from "../../lib/internoApi.js";
 import { getContaOfficine, getOfficine, getProvinceOfficine } from "../../lib/adminApi.js";
-import { chiLiSegue, esitiDi } from "./api.js";
-import { aperte, citta, corrisponde, elenco, miaAperta, nomeCorto, proponibili, restano, SPAZI, telefonoLink } from "./conti.js";
+import { chiLiSegue } from "./api.js";
+import { aperte, citta, corrisponde, elenco, miaAperta, nomeCorto, SPAZI, telefonoLink } from "./conti.js";
 import { Chiedi } from "./Chiedi.jsx";
 
 const { useCallback, useEffect, useMemo, useState } = React;
@@ -23,21 +23,11 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
   /* due letture, due guasti: se cadono «i miei» non deve sparire l'elenco di tutti */
   const [guastoMiei, setGuastoMiei] = useState(false);
   const [guastoTutti, setGuastoTutti] = useState(false);
-  const [schede, setSchede] = useState([]);
-  const [resta, setResta] = useState(null);       // null = non ancora letto: non si filtra su un conto che non c'è
-  const [soloDaProporre, setSoloDaProporre] = useState(false);
-
-  /* i miei, e le promozioni in corso: servono a dire chi è ancora da sentire */
   const carica = useCallback(async () => {
     try { setMiei(await interno.getClientiAgente()); setGuastoMiei(false); }
     catch { setGuastoMiei(true); }
   }, []);
   useEffect(() => { carica(); }, [carica, giro]);
-  useEffect(() => {
-    let vivo = true;
-    interno.getSchede().then((s) => vivo && setSchede(proponibili(s))).catch(() => {});
-    return () => { vivo = false; };
-  }, []);
 
   /* tutti: li cerca il database, una manciata per volta */
   const [filtri, setFiltri] = useState(SENZA);
@@ -101,18 +91,6 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
     return miei?.map((c) => ({ ...c, id: c.officina_id, agenti: c.condiviso_con ?? [] })).filter((c) => corrisponde(c, q)) ?? null;
   }, [daTutti, tutti, miei, q]);
 
-  /* quante promozioni restano da proporre a chi è in elenco */
-  const visibili = useMemo(() => (righe ?? []).map((r) => r.id), [righe]);
-  useEffect(() => {
-    if (!schede.length || !visibili.length) { setResta(null); return undefined; }
-    let vivo = true;
-    const ids = schede.map((s) => s.id);
-    esitiDi(ids, visibili).then((e) => vivo && setResta(restano(visibili, ids, e))).catch(() => vivo && setResta(null));
-    return () => { vivo = false; };
-  }, [schede, visibili, giro]);
-
-  /* chi è appena comparso in elenco non ha ancora il suo conto: resta in vista */
-  const mostrate = soloDaProporre && resta ? righe?.filter((r) => resta[r.id] !== 0) : righe;
   const gia = useMemo(() => new Set((miei ?? []).map((r) => r.officina_id)), [miei]);
   const nuoviPerMe = altri.filter((o) => !gia.has(o.id) && !o.e_mio);
   const nTutti = Object.values(conta).reduce((t, n) => t + n, 0);
@@ -120,10 +98,10 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
   const filtrato = filtri.stato || filtri.categoria || filtri.provincia;
 
   const inAttesa = aperte(richieste);
-  const invio = (e) => { e.preventDefault(); if (mostrate?.length) apri(mostrate[0].id); };
+  const invio = (e) => { e.preventDefault(); if (righe?.length) apri(righe[0].id); };
   const chip = (codice, testo, n) => (
     <button key={codice} type="button" className={`cl-chip ${modo === codice ? "on" : ""}`} aria-pressed={modo === codice}
-      onClick={() => { setModo(codice); setSoloDaProporre(false); }}>{testo}{n == null ? "" : <span>{new Intl.NumberFormat("it-IT").format(n)}</span>}</button>
+      onClick={() => setModo(codice)}>{testo}{n == null ? "" : <span>{new Intl.NumberFormat("it-IT").format(n)}</span>}</button>
   );
 
   return (
@@ -153,9 +131,6 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
         {puo.vedeTutti && chip("tutti", "Tutti", nTutti || null)}
         {puo.vedeTutti && chip("miei", "I miei", miei?.length ?? null)}
         {puo.gestisce && nAttesa > 0 && chip("attesa", "Da attivare", nAttesa)}
-        {schede.length > 0 && (
-          <button type="button" className={`cl-chip ${soloDaProporre ? "on" : ""}`} aria-pressed={soloDaProporre} onClick={() => setSoloDaProporre((v) => !v)}><i className="cl-punto" aria-hidden="true" /> Promo da proporre</button>
-        )}
         {puo.gestisce && modo === "tutti" && (
           <button type="button" className={`cl-chip ${apriFiltri || filtrato ? "on" : ""}`} aria-expanded={apriFiltri} onClick={() => setApriFiltri((v) => !v)}>Filtri</button>
         )}
@@ -187,11 +162,11 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
           <p>Non riesco a leggere i clienti. Controlla la connessione.</p>
           <button type="button" className="adm-btn" onClick={() => onCambia?.()}>Riprova</button>
         </div>
-      ) : !mostrate ? <p className="cl-vuoto">Carico i clienti…</p> : (
+      ) : !righe ? <p className="cl-vuoto">Carico i clienti…</p> : (
         <React.Fragment>
-          {mostrate.length > 0 && (
+          {righe.length > 0 && (
             <ul className="cl-righe" aria-busy={cerco}>
-              {mostrate.map((r) => (
+              {righe.map((r) => (
                 <li key={r.id} className="cl-fila">
                   <button type="button" className={`cl-riga ${aperto === r.id ? "on" : ""}`} aria-current={aperto === r.id ? "true" : undefined} onClick={() => apri(r.id)}>
                     <span className="cl-riga-chi">
@@ -201,9 +176,6 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
                       {!daTutti && miaAperta(richieste, r.id) && <span className="adm-pill attesa">hai chiesto di non seguirlo più</span>}
                       {r.agenti.length > 0 && <span className="cl-riga-agenti"><Icon name="users" size={13} /> {daTutti ? "" : "anche "}{r.agenti.join(", ")}</span>}
                     </span>
-                    {resta?.[r.id] > 0 && (
-                      <span className="cl-conta" title={`${resta[r.id]} da proporre`}>{resta[r.id]}<span className="cl-nascosto"> da proporre</span></span>
-                    )}
                     <span className="cl-riga-freccia"><Icon name="chevron-right" size={18} /></span>
                   </button>
                   {/* Chi è in giro chiama dall'elenco, senza aprire niente. */}
@@ -213,22 +185,21 @@ export function Elenco({ aperto, apri, puo, categorie, giro, onCambia, richieste
             </ul>
           )}
 
-          {mostrate.length === 0 && nuoviPerMe.length === 0 && (
+          {righe.length === 0 && nuoviPerMe.length === 0 && (
             <div className="cl-vuoto">
               {q.trim() ? <p>{cerco ? "Cerco…" : <React.Fragment>Nessun cliente per «{q.trim()}». Prova con meno lettere o un'altra parola.</React.Fragment>}</p>
-                : soloDaProporre ? <p>{daTutti ? "Non ci sono promozioni da proporre." : "Hai già proposto tutto a tutti."}</p>
-                  : daTutti ? <p>{cerco ? "Cerco…" : "Nessun cliente con questi filtri."}</p>
-                    : <p>Non segui ancora nessun cliente. Scrivi un nome qui sopra e premi «Chiedi di seguirlo».</p>}
+                : daTutti ? <p>{cerco ? "Cerco…" : "Nessun cliente con questi filtri."}</p>
+                  : <p>Non segui ancora nessun cliente. Scrivi un nome qui sopra e premi «Chiedi di seguirlo».</p>}
             </div>
           )}
 
-          {daTutti && mostrate.length > 0 && (
+          {daTutti && righe.length > 0 && (
             <p className="cl-piede">
               <span>{new Intl.NumberFormat("it-IT").format(tutti.totale)} {tutti.totale === 1 ? "cliente" : "clienti"}</span>
-              {tutti.totale > mostrate.length && limite < MASSIMO && !soloDaProporre && (
+              {tutti.totale > righe.length && limite < MASSIMO && (
                 <button type="button" className="adm-btn ghost" disabled={cerco} onClick={() => setLimite((n) => n + PASSO)}>{cerco ? "Carico…" : "Mostra altri"}</button>
               )}
-              {tutti.totale > mostrate.length && limite >= MASSIMO && <span>Qui vedi i primi {MASSIMO}: cerca in alto per trovare gli altri.</span>}
+              {tutti.totale > righe.length && limite >= MASSIMO && <span>Qui vedi i primi {MASSIMO}: cerca in alto per trovare gli altri.</span>}
             </p>
           )}
 

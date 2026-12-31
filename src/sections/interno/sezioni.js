@@ -19,12 +19,6 @@ export const SEZIONI = [
     { pagina: "interno", codice: "ricambi", nome: "Ricambi" },
     { pagina: "interno", codice: "lub", nome: "Lubrificanti" },
   ] },
-  { codice: "clienti", nome: "Clienti", icona: "building-2", voci: [
-    { pagina: "interno", codice: "clienti", nome: "Clienti" },
-    { pagina: "admin", codice: "officine", nome: "Clienti", chi: "gestisce", seManca: "clienti" },
-    { pagina: "admin", codice: "ordini", nome: "Ordini dal negozio", chi: "admin" },
-    { pagina: "admin", codice: "attivita", nome: "Accessi al sito", chi: "admin" },
-  ] },
   { codice: "fornitori", nome: "Ordini ai fornitori", icona: "truck", voci: [
     { pagina: "interno", codice: "ordini_fornitori", nome: "Ordini ai fornitori" },
   ] },
@@ -34,11 +28,15 @@ export const SEZIONI = [
     { pagina: "interno", codice: "statistiche", nome: "Statistiche" },
   ] },
   { codice: "negozio", nome: "Negozio online", icona: "store", voci: [
+    { pagina: "admin", codice: "ordini", nome: "Ordini dal negozio", chi: "admin" },
     { pagina: "admin", codice: "prodotti", nome: "Prodotti e prezzi", chi: "admin" },
     { pagina: "admin", codice: "impostazioni", nome: "Foglio e categorie", chi: "admin" },
   ] },
-  { codice: "squadra", nome: "Squadra", icona: "users", voci: [
+  { codice: "amministrazione", nome: "Amministrazione", icona: "users", voci: [
+    { pagina: "interno", codice: "clienti", nome: "Clienti" },
+    { pagina: "admin", codice: "officine", nome: "Clienti", chi: "gestisce", seManca: "clienti" },
     { pagina: "admin", codice: "personale", nome: "Persone e permessi", chi: "admin" },
+    { pagina: "admin", codice: "attivita", nome: "Accessi al sito", chi: "admin" },
   ] },
 ];
 
@@ -57,7 +55,9 @@ export function sezioniVisibili(schede, { isAdmin = false, puoGestire = false } 
   };
   const out = SEZIONI
     .map((s) => ({ ...s, voci: s.voci.filter(puo) }))
-    .filter((s) => s.voci.length > 0);
+    .filter((s) => s.voci.length > 0)
+    /* un manager in «Amministrazione» ha solo i clienti: si chiama per nome */
+    .map((s) => (s.codice === "amministrazione" && s.voci.length === 1 ? { ...s, nome: s.voci[0].nome } : s));
   const sistemate = new Set(SEZIONI.flatMap((s) => s.voci).filter((v) => v.pagina === "interno").map((v) => v.codice));
   const orfane = (schede ?? []).filter((s) => !sistemate.has(s.codice) && !FUORI_BARRA.has(s.codice));
   for (const s of orfane) out.push({ codice: `solo-${s.codice}`, nome: s.nome, icona: "menu", voci: [{ pagina: "interno", codice: s.codice, nome: s.nome }] });
@@ -79,7 +79,7 @@ export function doveSono(sezioni, qui) {
 export const rotta = (v) => `${v.pagina}/${v.codice}`;
 
 /** Le voci fisse in basso sul telefono; tutto il resto sta in «Menu». */
-const IN_BASSO = ["mia", "banco", "clienti"];
+const IN_BASSO = ["mia", "banco", "vendite"];
 
 export function barraTelefono(sezioni) {
   return {

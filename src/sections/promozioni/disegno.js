@@ -1,5 +1,5 @@
 /* Due disegni, fatti qui sul computer di chi crea:
-   - la bozza, che cambia mentre si scrive e non costa niente;
+   - l'immagine standard, che cambia mentre si scrive e non costa niente;
    - l'immagine di ChatGPT, con sopra i loghi veri di CRA e dei marchi. */
 import logoChiaro from "../../assets/logos/cra35-testata-chiaro.svg";
 import logoScuro from "../../assets/logos/cra35-testata-scuro.svg";
@@ -11,7 +11,7 @@ import grandeScuro from "../../assets/logos/cra35-orizzontale-scuro.svg";
 import { campagnaDi } from "./campagne.js";
 import { FORMATI } from "./formati.js";
 import { pieno, scontorna } from "./ritaglio.js";
-import { etichettaDi, giornoScritto, pezziPrezzo, prezzoScritto } from "./conti.js";
+import { etichettaDi, giornoScritto, pezziPrezzo, prezzoScritto, testiDi } from "./conti.js";
 
 const FAM = '"Spartan MB", Arial, sans-serif';
 export const PESI = [600, 700, 800, 900];
@@ -170,7 +170,9 @@ function mettiMarchi(g, F, r) {
 /* il disegno di ChatGPT a tutta pagina, e sopra, nella striscia lasciata libera, i loghi veri */
 function finita(g, F, c, r) {
   copri(g, r.intera, [0, 0, F.w, F.h]);
-  if (r.logo) {
+  /* chi nasce dalla standard ha ancora la sua fascia: il logo ci sta sopra come prima, senza linguetta */
+  if (r.logo && !F.logo.linguetta && ["abbellita", "sfondo"].includes(r.modo)) g.drawImage(r.logo, F.logo.x, F.logo.y, (r.logo.width / r.logo.height) * F.logo.h, F.logo.h);
+  else if (r.logo) {
     const alto = F.h * (F.testa - 0.01), L = F.logo, h = L.linguetta ? L.h : alto * 0.56, x = L.linguetta ? L.x : L.x * 0.7, w = (r.logo.width / r.logo.height) * h;
     g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 24; g.shadowOffsetY = 6; g.fillStyle = c.fondo; poligono(g, L.linguetta ?? [[0, 0], [w + x * 2 + alto * 0.24, 0], [w + x * 2, alto], [0, alto]]); g.fill(); g.restore();
     g.drawImage(r.logo, x, L.linguetta ? L.y : (alto - h) / 2, w, h);
@@ -186,7 +188,7 @@ export function disegna(canvas, d, r) {
 
   if (r.intera) { finita(g, F, c, r); return troppo; }
 
-  const [sx, sy, sw, sh] = F.scena, cima = F.logo.linguetta ? F.logo.linguetta[2][1] * 0.7 : r.marchi.length ? (F.marchi.y + F.marchi.h) * 0.6 : 0, vuota = !r.foto;
+  const [sx, sy, sw, sh] = F.scena, cima = F.logo.linguetta ? F.logo.linguetta[2][1] * 0.7 : d.marchi.length ? (F.marchi.y + F.marchi.h) * 0.6 : 0, vuota = !r.foto;
   studio(g, F.scena, c);
   if (r.foto) mettiFoto(g, r.foto, F.scena, cima);
   /* senza foto il posto d'onore va al nostro logo */
@@ -195,7 +197,7 @@ export function disegna(canvas, d, r) {
   /* la fascia, con un filo del colore del nastro lungo il taglio */
   g.fillStyle = c.nastro[0]; poligono(g, F.fascia.map(([x, y]) => (F.lato ? [x ? x + 14 * u : 0, y] : [x, y < F.h ? y - 12 * u : y]))); g.fill();
   g.fillStyle = c.fondo; poligono(g, F.fascia); g.fill();
-  if (F.logo.linguetta) { poligono(g, F.logo.linguetta); g.fill(); }
+  if (r.logo && F.logo.linguetta) { poligono(g, F.logo.linguetta); g.fill(); }
   if (r.logo) g.drawImage(r.logo, F.logo.x, F.logo.y, (r.logo.width / r.logo.height) * F.logo.h, F.logo.h);
 
   /* il nastro con il nome della promozione */
@@ -225,6 +227,19 @@ export function disegna(canvas, d, r) {
 
   mettiMarchi(g, F, r);
   return troppo;
+}
+
+/** L'immagine standard come la riceve ChatGPT: senza loghi. Li ridisegnerebbe male,
+ *  e quelli veri ce li rimette il sito sopra il disegno finito. */
+export async function perChatGPT(d, foto) {
+  const r = await raccogli({ ...d, marchi: [] }, { foto }), c = document.createElement("canvas");
+  disegna(c, { ...d, ...testiDi(d) }, { ...r, logo: null, grande: null });
+  return c.toDataURL("image/jpeg", 0.9);
+}
+/** Una copia piccola, per la fila delle proposte. */
+export function piccola(canvas, alta = 184) {
+  const c = document.createElement("canvas"); c.height = alta; c.width = Math.round((alta * canvas.width) / canvas.height);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.85);
 }
 
 /** Il file da salvare: JPEG, che la posta e WhatsApp digeriscono senza storie. */

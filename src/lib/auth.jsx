@@ -66,7 +66,8 @@ export const AuthProvider = ({ children, subito = false }) => {
       await loadProfilo(data.session?.user?.id);
       setLoading(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((evento, s) => {
+      if (evento === "SIGNED_OUT") import("./dispensa.js").then((d) => d.svuota()).catch(() => {});   // i cataloghi tenuti pronti se ne vanno con chi esce
       setSession(s);
       loadProfilo(s?.user?.id);
     });

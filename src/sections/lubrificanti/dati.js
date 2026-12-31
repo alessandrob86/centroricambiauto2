@@ -62,6 +62,8 @@ export function costruisciIndici(catalogo, acquisto) {
 
   return {
     marchi, famiglie, oli, formati, prezzi, costi, condizioni, impostazioni, tetti, giorniPeriodo, zonaRiferimento,
+    /* veri per un attimo, all'apertura: oli già in vista, prezzi e costi in arrivo dal database */
+    prezziInArrivo: !!catalogo.prezziInArrivo, costiInArrivo: !acquisto,
     /* vero se il prezzo di questo formato arriva dal catalogo (marchio della casa) */
     prezzoDalCatalogo: (formatoId) => formatiCasa.has(formatoId),
     casaCollegata: formatiCasa.size > 0,

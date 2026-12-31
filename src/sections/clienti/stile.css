@@ -18,7 +18,6 @@
 }
 .cl-chip span { font-size: 13px; opacity: 0.75; }
 .cl-chip:hover { border-color: var(--text-strong); }
-.cl-punto { width: 12px; height: 12px; border-radius: 50%; background: var(--cra-gold); }
 .cl-chip.on { background: var(--text-strong); border-color: var(--text-strong); color: var(--surface-card); }
 .cl-filtri { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; border: 1px solid var(--border-subtle); background: var(--surface-card); }
 .cl-filtri select { width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border-strong); background: var(--surface-card); font: inherit; font-size: 16px; }
@@ -102,17 +101,7 @@
 .cl-detto.male { border-color: #f0cfce; background: var(--red-50, #faf0ef); color: #8f2322; }
 .cl-detto > span:first-child { flex: none; margin-top: 2px; }
 
-.cl-promo, .cl-storico, .cl-persone, .cl-ordini, .cl-prezzi { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.cl-promo > li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-left: 4px solid var(--cra-gold); }
-.cl-promo.fatte > li { border-left-color: var(--border-strong); }
-.cl-promo-titolo { flex: 1 1 220px; min-width: 0; display: grid; gap: 2px; padding: 0; border: 0; background: none; color: var(--text-strong); font: inherit; text-align: left; }
-button.cl-promo-titolo { cursor: pointer; min-height: 44px; align-content: center; }
-button.cl-promo-titolo:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.cl-promo-titolo b { font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
-.cl-promo-titolo > span { color: var(--text-muted); font-size: 14px; overflow-wrap: anywhere; }
-.cl-promo-titolo > span.urge { color: var(--cra-red); font-weight: var(--fw-bold); }
-.cl-no { flex: 1 1 100%; display: grid; gap: 10px; }
-.cl .dip-esito { font-size: 13px; text-transform: none; letter-spacing: 0; padding: 2px 8px; }
+.cl-storico, .cl-persone, .cl-ordini, .cl-prezzi { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
 .cl-storico > li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-subtle); }
 .cl-storico > li:first-child { border-top: 0; }
@@ -245,8 +234,7 @@ button.cl-promo-titolo:hover b { text-decoration: underline; text-underline-offs
   .cl-detto > span:nth-child(2) { flex: 1; min-width: 0; }
   .cl-detto > .adm-btn { flex: 1 1 100%; justify-content: center; }
   .cl-colleghi { grid-template-columns: minmax(0, 1fr); }
-  .cl-promo .cl-tasti { width: 100%; }
-  .cl-promo .cl-tasti .adm-btn, .cl-no .cl-tasti .adm-btn, .cl-form .cl-tasti .adm-btn, .cl-invito .cl-tasti .adm-btn { flex: 1 1 auto; justify-content: center; }
+  .cl-form .cl-tasti .adm-btn, .cl-invito .cl-tasti .adm-btn { flex: 1 1 auto; justify-content: center; }
   .cl-prezzo { width: 100%; }
   .cl .cl-prezzo input { flex: 1; }
   .cl-dati { grid-template-columns: minmax(0, 1fr); }

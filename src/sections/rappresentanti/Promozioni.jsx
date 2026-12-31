@@ -7,6 +7,7 @@ import * as api from "./api.js";
 import { bello } from "./zone.js";
 import { trovaClienti } from "../../lib/trovaClienti.js";
 import { Casella, righeTrovate, nessunCliente } from "./Cerca.jsx";
+import { ChiediClienti } from "./ChiediClienti.jsx";
 
 const { useState, useEffect, useLayoutEffect, useCallback, useRef } = React;
 const LEGGI = (c) => ({ nome: c.ragione_sociale, codici: [c.codice_cliente], citta: c.citta });
@@ -61,7 +62,7 @@ export default function Promozioni({ scelta, onApri }) {
   if (errore) return <Guasto testo={errore} riprova={leggi} />;
   if (!dati) return <div className="rv-vuota" role="status"><p>Carico le promozioni…</p></div>;
   if (p) return <Una key={p.id} p={p} documenti={dati.documenti} onIndietro={() => onApri(null)} onCambiata={leggi} />;
-  if (!dati.promozioni.length) return <div className="rv-vuota"><p>Adesso non ci sono promozioni da proporre.</p></div>;
+  if (!dati.promozioni.length) return <div className="rv-vuota"><p>Adesso non ci sono promozioni da proporre.</p><ChiediClienti /></div>;
   const r = trovaClienti(clienti ?? [], testo), cerco = testo.trim() && (r.cerca || !clienti);
   return (
     <Container className="rv-largo">
@@ -88,6 +89,7 @@ export default function Promozioni({ scelta, onApri }) {
           })}
         </ul>
       )}
+      {(!cerco || (clienti && !r.lista.length)) && <ChiediClienti />}
       {cliente && <PromoCliente officina={cliente} onRisposto={() => { risposto.current = true; }} onChiudi={() => { setCliente(null); if (risposto.current) { setTesto(""); leggi(); } }} />}
     </Container>
   );

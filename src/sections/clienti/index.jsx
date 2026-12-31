@@ -18,7 +18,7 @@ const { useCallback, useEffect, useRef, useState } = React;
    cliente è aperto (#/interno/clienti/<id>): il tasto Indietro torna all'elenco,
    e una notifica o un riquadro portano dritti alla scheda. Nello stesso posto
    dell'id stanno anche «nuovo», «assegna» e «richieste». */
-export default function Clienti({ aperto = null, onNavigate, base = "interno/clienti", dipendente, ruolo, isAdmin, vaiA }) {
+export default function Clienti({ aperto = null, onNavigate, base = "interno/clienti", dipendente, ruolo, isAdmin }) {
   const puo = permessi({ isAdmin, ruolo });
   const [giro, setGiro] = useState(0);               // +1 = l'elenco si rilegge
   const [categorie, setCategorie] = useState([]);
@@ -65,11 +65,11 @@ export default function Clienti({ aperto = null, onNavigate, base = "interno/cli
         <Richieste richieste={richieste.righe} guasto={richieste.guasto} puo={puo} indietro={indietro} apri={apri} rileggi={richiesteCambiate} />
       ) : scheda ? (
         <Scheda key={aperto} id={aperto} indietro={indietro} apri={apri} dipendente={dipendente} ruolo={ruolo} isAdmin={isAdmin}
-          categorie={categorie} tipiDoc={tipiDoc} vaiA={vaiA} richieste={richieste.righe} rileggiRichieste={rileggiRichieste} onCambia={cambiato} />
+          categorie={categorie} tipiDoc={tipiDoc} onNavigate={onNavigate} richieste={richieste.righe} rileggiRichieste={rileggiRichieste} onCambia={cambiato} />
       ) : (
         <div className="cl-scheda cl-niente">
           <Icon name="building-2" size={40} />
-          <p>Scegli un cliente dall'elenco: qui trovi promozioni, chi lo segue e tutti i suoi dati.</p>
+          <p>Scegli un cliente dall'elenco: qui trovi chi lo segue e tutti i suoi dati.</p>
         </div>
       )}
     </div>

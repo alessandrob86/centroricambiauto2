@@ -121,7 +121,7 @@ export default function TrovaOlio({ indici, puoGestire, setErr, apriNellOrdine, 
       )}
 
       {attivo && (
-        <Famiglia key={attivo.chiave} r={attivo} indici={indici} puoGestire={puoGestire} conCosti={puoGestire && conCosti}
+        <Famiglia key={attivo.chiave} r={attivo} indici={indici} puoGestire={puoGestire} conCosti={puoGestire && conCosti && !indici.prezziInArrivo && !indici.costiInArrivo}
           onSegnala={segnala} apriNellOrdine={apriNellOrdine} />
       )}
     </React.Fragment>
@@ -216,7 +216,9 @@ function Riga({ x, indici, colonne, conCosti, puoGestire, cercato, onSegnala, ap
         const m = conCosti ? margine(prezzo, f, costo) : null;
         return (
           <td key={g.chiave} data-etichetta={g.nome} title={`${f.codice} · ${confezione(f)}`}>
-            {marchio?.casa && !prezzo ? (
+            {indici.prezziInArrivo ? (
+              <span className="mod-lub-cifra vuota" aria-label="Prezzo in arrivo">…</span>
+            ) : marchio?.casa && !prezzo ? (
               <>
                 <span className="mod-lub-senza">{confezione(f)}</span>
                 <span className="mod-lub-piccolo">prezzo dal catalogo{altri}</span>

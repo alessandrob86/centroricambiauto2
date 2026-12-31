@@ -1,27 +1,20 @@
-import * as api from "./api.js";
+import { rinnova } from "../../lib/dispensa.js";
 
-/* Memoria dei riquadri: i cataloghi si leggono una volta e valgono dieci
-   minuti, così aprire e chiudere la propria pagina non richiama ogni volta il
-   database. La pagina Ricambi invece legge sempre da capo, e quando un manager
-   cambia qualcosa chiama `dimentica`. */
-const DURATA = 10 * 60 * 1000;
-const memoria = new Map();
+/* Le voci della dispensa di «Ricambi»: le usano la pagina e i riquadri, così il
+   catalogo letto da uno è già pronto per l'altro. Le regole sono in
+   src/lib/dispensa.js; sul dispositivo niente prezzi. */
+const api = () => import("./api.js");
+const ORA = 3600 * 1000;
 
-function unaVolta(chiave, leggi) {
-  const c = memoria.get(chiave);
-  if (c && Date.now() - c.quando < DURATA) return c.promessa;
-  const promessa = leggi().catch((e) => { memoria.delete(chiave); throw e; });
-  memoria.set(chiave, { promessa, quando: Date.now() });
-  return promessa;
-}
+export const LAMPADE = {
+  chiave: "ric:lampade",
+  leggi: async () => (await api()).caricaLampade(),
+  /* senza prezzo: si vede appena il database risponde. Se il listino L2F non è arrivato, la copia di prima è migliore */
+  perDisco: (d) => (d.l2fMancanti ? undefined : { ...d, lampade: d.lampade.map(({ prezzo: _prezzo, ...l }) => l) }),
+};
+export const CATALOGHI = { chiave: "ric:cataloghi", leggi: async () => (await api()).caricaCataloghi(), perDisco: (d) => d };
+/* le foto pesano e non cambiano quasi mai: si richiedono due volte al giorno */
+export const FOTO = { chiave: "ric:foto", leggi: async () => (await api()).caricaFoto(), perDisco: (d) => d, fresco: 12 * ORA, discoBasta: 12 * ORA };
 
-export const lampadeVeloci = () => unaVolta("lampade", api.caricaLampade);
-
-export const catalogoVeloce = (codice) => unaVolta(`famiglia:${codice}`, async () => {
-  const [famiglie, articoli] = await Promise.all([api.caricaFamiglie(), api.caricaArticoli(codice)]);
-  const famiglia = famiglie.find((f) => f.codice === codice);
-  if (!famiglia) throw new Error("Questo catalogo non c'è.");
-  return { famiglia, articoli };
-});
-
-export const dimentica = () => memoria.clear();
+/** Dopo aver salvato una lampada. */
+export const rileggiLampade = () => rinnova(LAMPADE);

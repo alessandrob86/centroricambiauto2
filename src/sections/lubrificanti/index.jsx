@@ -1,13 +1,15 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
-import * as api from "./api.js";
+import { cambia, rinnova, useDispensa } from "../../lib/dispensa.js";
+import { DatiVecchi } from "../../components/DatiVecchi.jsx";
+import { ACQUISTO, CATALOGO } from "./cache.js";
 import { costruisciIndici } from "./dati.js";
 import TrovaOlio from "./TrovaOlio.jsx";
 import PrezziVendita from "./PrezziVendita.jsx";
 import Listini from "./Listini.jsx";
 import "./stile.css";
 
-const { useState, useEffect, useCallback, useMemo } = React;
+const { useState, useEffect, useCallback, useMemo, useRef } = React;
 
 /* ============================================================
    LUBRIFICANTI — «ognuno il suo banco» (proposta C, scelta il 26/11/2026).
@@ -23,23 +25,21 @@ const { useState, useEffect, useCallback, useMemo } = React;
 
 export default function Lub(props) {
   const { puoGestire, isAdmin, setErr, fuoco, vaiA, schedeVisibili } = props;
-  const [catalogo, setCatalogo] = useState(null);
-  const [acquisto, setAcquisto] = useState(null);
-  const [errore, setErrore] = useState(null);
   const [pagina, setPagina] = useState("trova");
+  const voce = useDispensa(CATALOGO), voceAcquisto = useDispensa(puoGestire ? ACQUISTO : null);
+  const catalogo = voce.dati, acquisto = voceAcquisto.dati ?? null;
+  const errore = voce.errore ?? voceAcquisto.errore;
 
-  const carica = useCallback(async () => {
-    setErrore(null);
-    try {
-      const [c, a] = await Promise.all([api.caricaCatalogo(), puoGestire ? api.caricaAcquisto() : Promise.resolve(null)]);
-      setCatalogo(c);
-      setAcquisto(a);
-    } catch (e) {
-      setErrore(e.message);
-    }
-  }, [puoGestire]);
+  const carica = useCallback(() => Promise.all([rinnova(CATALOGO), puoGestire ? rinnova(ACQUISTO) : null]).catch(() => {}), [puoGestire]);
 
-  useEffect(() => { carica(); }, [carica]);
+  /* «Trova l'olio» si apre subito con quello che c'è. Dove si scrivono prezzi e
+     condizioni invece si aspetta la prima lettura vera: si parte sempre dai numeri di adesso. */
+  const [confermato, setConfermato] = useState(false), partito = useRef(false);
+  const aggiorno = voce.aggiorno || voceAcquisto.aggiorno;
+  useEffect(() => {
+    if (aggiorno) partito.current = true;
+    else if (partito.current && !errore && catalogo && (!puoGestire || acquisto)) setConfermato(true);
+  }, [aggiorno, errore, catalogo, acquisto, puoGestire]);
 
   /* Dal riquadro della propria pagina si arriva con la ricerca già scritta («q=5W-30»). */
   const ricerca = typeof fuoco === "string" && fuoco.startsWith("q=") ? decodeURIComponent(fuoco.slice(2)) : "";
@@ -49,7 +49,7 @@ export default function Lub(props) {
 
   /* Un prezzo cambiato si aggiorna subito qui, senza ricaricare tutto il catalogo. */
   const cambiaPrezzoLocale = useCallback((formatoId, prezzo) => {
-    setCatalogo((c) => {
+    cambia(CATALOGO, (c) => {
       const altri = c.prezzi.filter((p) => p.formato_id !== formatoId);
       return { ...c, prezzi: prezzo == null ? altri : [...altri, { formato_id: formatoId, prezzo, aggiornato_il: new Date().toISOString() }] };
     });
@@ -65,10 +65,10 @@ export default function Lub(props) {
     isAdmin && { id: "listini", nome: "Listini e condizioni" },
   ].filter(Boolean);
 
-  if (errore) {
+  if (errore && !catalogo) {
     return (
       <div className="mod-lub-scheda mod-lub-vuoto">
-        <strong><Icon name="alert-circle" size={16} /> {errore}</strong>
+        <strong><Icon name="alert-circle" size={16} /> {errore.message}</strong>
         <button type="button" className="adm-btn ghost mini" onClick={carica}><Icon name="refresh-cw" size={13} /> Riprova</button>
       </div>
     );
@@ -94,9 +94,11 @@ export default function Lub(props) {
         </div>
         <div className="mod-lub-striscia" />
       </header>
+      <DatiVecchi voce={{ ...voce, errore, aggiorno }} riprova={carica} />
+      {pagina !== "trova" && !confermato && !errore && <div className="mod-lub-scheda mod-lub-vuoto">Carico gli ultimi prezzi…</div>}
       {pagina === "trova" && <TrovaOlio {...comuni} ricercaIniziale={ricerca} apriNellOrdine={vedeOrdini ? apriNellOrdine : null} />}
-      {pagina === "prezzi" && puoGestire && <PrezziVendita {...comuni} cambiaPrezzoLocale={cambiaPrezzoLocale} />}
-      {pagina === "listini" && isAdmin && <Listini {...comuni} />}
+      {pagina === "prezzi" && puoGestire && confermato && <PrezziVendita {...comuni} cambiaPrezzoLocale={cambiaPrezzoLocale} />}
+      {pagina === "listini" && isAdmin && confermato && <Listini {...comuni} />}
     </div>
   );
 }

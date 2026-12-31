@@ -500,3 +500,5 @@ body:has(.rv-giro) .hdr-utility { display: none !important; }
   .rv-giornata .soldi { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 10px; text-align: left; }
   .rv-giornata .barre, .rv-giornata .ultimo { grid-column: 2; }
 }
+
+.rv-chiedi-riga { display: flex; justify-content: center; margin: 20px 0 0; }

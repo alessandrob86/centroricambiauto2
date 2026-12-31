@@ -356,24 +356,6 @@ export async function cercaOfficineLibere(q, limite = 8) {
   return data ?? [];
 }
 
-/** L'unico esito che si mette a mano è il rifiuto: "accettata" la scrive
- *  la spedizione, perché è un fatto, non un'opinione. */
-export async function rifiuta(schedaId, officinaId, note, dipendenteId) {
-  const { error } = await supabase.from("scheda_esiti").upsert({
-    scheda_id: schedaId, officina_id: officinaId, esito: "rifiutata",
-    note: note || null, aggiornato_da: dipendenteId ?? null,
-    aggiornato_il: new Date().toISOString(),
-  }, { onConflict: "scheda_id,officina_id" });
-  if (error) throw error;
-}
-
-/** Torna al punto di partenza: né inviata né rifiutata. */
-export async function annullaEsito(schedaId, officinaId) {
-  const { error } = await supabase.from("scheda_esiti").delete()
-    .eq("scheda_id", schedaId).eq("officina_id", officinaId);
-  if (error) throw error;
-}
-
 /* ============ (in disuso) assegnazione per promozione ============ */
 
 /** I clienti che questa scheda promozionale tocca. La RLS decide se sono
@@ -462,16 +444,6 @@ export async function getDestinatariStorici(dipendenteId) {
       esito: perChiave[chiave(r.scheda_id, r.officina_id)]?.esito ?? "da_contattare",
       note: perChiave[chiave(r.scheda_id, r.officina_id)]?.note ?? "",
     }));
-}
-
-/** Manda la proposta d'ordine al magazzino. Il controllo che il tipo sia
- *  inoltrabile lo rifà la edge function: qui è solo interfaccia. */
-export async function inviaProposta({ schedaId, officinaId, quantita, note, documento }) {
-  // `documento` vuoto non è un errore: significa «quello abituale del
-  // cliente», e a risolverlo è il database, non il browser.
-  return chiama("invia-proposta-scheda",
-    { scheda_id: schedaId, officina_id: officinaId, quantita, note, documento: documento || null },
-    "Proposta non inviata. Controlla la connessione e riprova.");
 }
 
 /** I documenti che possono accompagnare la merce. */

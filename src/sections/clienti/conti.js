@@ -25,15 +25,12 @@ export function corrisponde(c, q) {
    Qui si decide solo cosa MOSTRARE: chi può davvero lo decidono le regole del
    database e la funzione che invia la proposta, e qui si ripetono uguali. */
 const GESTISCE = ["manager", "finanza"];
-const PROPONE_A_TUTTI = ["admin", "manager", "finanza", "centralino"];
 
 export function permessi({ isAdmin = false, ruolo = null, segue = false } = {}) {
   const gestisce = isAdmin || GESTISCE.includes(ruolo);
   return {
     vedeTutti: gestisce || ruolo === "centralino",
     gestisce,
-    propone: PROPONE_A_TUTTI.includes(ruolo) || segue,
-    segnaRifiuto: gestisce || segue,
     correggeRecapiti: gestisce || segue,
     vedeNegozio: isAdmin,
     vedePrezzi: isAdmin,
@@ -57,22 +54,6 @@ export function quantoManca(validaA, ora = Date.now()) {
   const n = giorno(validaA) - giorno(ora);
   if (n < 0) return { testo: "scaduta", urge: true, giorni: n };
   return { testo: n === 0 ? "scade oggi" : n === 1 ? "scade domani" : `mancano ${n} giorni`, urge: n <= 3, giorni: n };
-}
-
-/** Le promozioni in corso che si possono proporre, prima quelle che scadono. */
-export function proponibili(schede, ora = Date.now()) {
-  const fine = (s) => (s.valida_a ? new Date(s.valida_a).getTime() : Infinity);
-  return (schede ?? []).filter((s) => s.inoltrabile && inCorso(s, ora)).sort((a, b) => fine(a) - fine(b));
-}
-
-/** Divide le promozioni in corso fra «da proporre» e «già sentito». */
-export function perCliente(schede, esiti, ora = Date.now()) {
-  const di = new Map((esiti ?? []).map((e) => [e.scheda_id, e]));
-  const tutte = proponibili(schede, ora);
-  return {
-    daProporre: tutte.filter((s) => !di.get(s.id)?.esito),
-    fatte: tutte.filter((s) => di.get(s.id)?.esito).map((s) => ({ scheda: s, esito: di.get(s.id) })),
-  };
 }
 
 /** Tutto quello che è successo con un cliente, dal più recente.
@@ -99,18 +80,6 @@ export function storico(ordini, esiti) {
 export function contaStorico(righe) {
   const ok = righe.filter((r) => r.esito === "accettata");
   return { accettate: ok.length, rifiutate: righe.length - ok.length, valore: ok.reduce((t, r) => t + (r.valore ?? 0), 0) };
-}
-
-/** Quante promozioni restano da proporre a ciascun cliente: { officinaId: n }. */
-export function restano(clienti, schedeIds, esiti) {
-  const fatte = new Map();
-  const valide = new Set(schedeIds);
-  for (const e of esiti ?? []) {
-    if (!e.esito || !valide.has(e.scheda_id)) continue;
-    if (!fatte.has(e.officina_id)) fatte.set(e.officina_id, new Set());
-    fatte.get(e.officina_id).add(e.scheda_id);
-  }
-  return Object.fromEntries((clienti ?? []).map((id) => [id, schedeIds.length - (fatte.get(id)?.size ?? 0)]));
 }
 
 /* ── richieste e assegnazioni ─────────────────────────────────────────────── */

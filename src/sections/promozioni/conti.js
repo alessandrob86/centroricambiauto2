@@ -27,11 +27,26 @@ export function giornoDi(istante) {
 export const inizioGiorno = (iso) => (iso ? new Date(`${iso}T00:00:00`).toISOString() : null);
 export const fineGiorno = (iso) => (iso ? new Date(`${iso}T23:59:59`).toISOString() : null);
 
+/* I tre modi di farsela preparare da ChatGPT. Le stesse chiavi stanno in
+   supabase/functions/crea-immagine-promo (MODI). */
+export const MODI = [
+  { id: "abbellita", nome: "Abbellisci la standard", nota: "Uguale alla tua, ma rifinita", breve: "Abbellita" },
+  { id: "sfondo", nome: "Cambia solo lo sfondo", nota: "Scritte, prezzo e prodotto restano dove sono", breve: "Altro sfondo" },
+  { id: "libera", nome: "Inventa tutto", nota: "Una scena a sorpresa, diversa ogni volta", breve: "Inventata" },
+];
+/** Al posto del numero di un disegno: si è scelta l'immagine standard. */
+export const STANDARD = "standard";
+/** Il nome di ogni proposta; dalla seconda dello stesso modo, col numero. */
+export function nomiDi(proposte) {
+  const conta = {};
+  return proposte.map((x) => { const n = MODI.find((m) => m.id === x.modo)?.breve ?? "ChatGPT"; conta[n] = (conta[n] ?? 0) + 1; return conta[n] > 1 ? `${n} ${conta[n]}` : n; });
+}
+
 export const VUOTO = {
   campagna: "mese", etichetta: "", articolo: "", prodotto_id: null, foto_catalogo: null, foto: null,
   titolo: "", descrizione: "", modo: "prezzo", prezzo: "", prima: "", unita: "al pezzo", iva: true, richiamo: "", scade: "",
   marchi: [], formato: "sito", stile: "sorpresa", indicazioni: "", dettagli: "",
-  /* per ogni forma: le proposte arrivate, e quale si sta guardando */
+  /* per ogni forma: le proposte arrivate, e quale si sta guardando (un disegno o la standard) */
   proposte: {}, scelte: {},
 };
 export const etichettaDi = (d) => (d.etichetta || scrittaDi(campagnaDi(d.campagna))).trim();
@@ -60,7 +75,7 @@ export function daRiga(x) {
   const t = x.dati ?? {}, c = campagnaDi(x.campagna), d = { ...VUOTO, campagna: x.campagna, formato: x.formato, etichetta: t.scritta === scrittaDi(c) ? "" : t.scritta ?? "",
     modo: t.richiamo && !t.prezzo ? "frase" : "prezzo", prezzo: (t.prezzo ?? "").replace(/\s*€$/, ""), prima: (t.prima ?? "").replace(/\s*€$/, ""), unita: t.prezzo ? t.unita ?? "" : VUOTO.unita, iva: t.prezzo ? !!t.iva : true };
   for (const k of ["titolo", "descrizione", "richiamo", "scade", "articolo", "indicazioni", "dettagli", "stile", "marchi", "foto", "prodotto_id", "foto_catalogo"]) if (t[k] != null) d[k] = t[k];
-  return { ...d, proposte: { [x.formato]: [{ id: x.id, via: x.percorso, chiave: chiaveDi(d) }] }, scelte: { [x.formato]: x.id } };
+  return { ...d, proposte: { [x.formato]: [{ id: x.id, via: x.percorso, modo: t.modo ?? null, chiave: chiaveDi(d) }] }, scelte: { [x.formato]: x.id } };
 }
 
 /** Il disegno che si sta guardando in una forma, se dice ancora le cose giuste. */

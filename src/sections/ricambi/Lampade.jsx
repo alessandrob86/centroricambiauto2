@@ -1,14 +1,16 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import * as api from "./api.js";
-import { dimentica } from "./cache.js";
+import { cambia, rinnova, useDispensa } from "../../lib/dispensa.js";
+import { DatiVecchi } from "../../components/DatiVecchi.jsx";
+import { LAMPADE, rileggiLampade } from "./cache.js";
 import {
   normAttacco, elencoAttacchi, perAttacco, equivalenze, cerca, rispettoAllaSerie,
   coloreDaKelvin, strisciaKelvin, posizioneKelvin, coloreAParole, numeroIt, euro,
 } from "./lampade.js";
 import FormLampada from "./FormLampada.jsx";
 
-const { useState, useEffect, useMemo, useCallback } = React;
+const { useState, useEffect, useMemo } = React;
 
 /* ============================================================
    LED O ALOGENA? — il confronto delle lampade al banco.
@@ -37,8 +39,7 @@ const RAFFREDDAMENTO = { ventola: "Ventola", dissipatore: "Dissipatore, senza ve
 const PICCOLE = new Set(["W5W", "C5W", "P21W", "P21/5W", "W21/5W", "T10", "W3W", "R5W", "R10W", "PY21W"]);
 
 export default function Lampade({ puoGestire, fuoco }) {
-  const [dati, setDati] = useState(null);
-  const [errore, setErrore] = useState(null);
+  const voce = useDispensa(LAMPADE), dati = voce.dati;
   const [attacco, setAttacco] = useState("H7");
   const [testo, setTesto] = useState("");
   const [trovata, setTrovata] = useState(null);
@@ -47,12 +48,7 @@ export default function Lampade({ puoGestire, fuoco }) {
   const [modifica, setModifica] = useState(null);
   const [avviso, setAvviso] = useState(null);
 
-  const carica = useCallback(async () => {
-    setErrore(null);
-    try { setDati(await api.caricaLampade()); }
-    catch (e) { setErrore(e.message); }
-  }, []);
-  useEffect(() => { carica(); }, [carica]);
+  const carica = () => rinnova(LAMPADE).catch(() => {});
 
   /* Dal riquadro del Desk si arriva con l'attacco già scelto («lampade:H4»). */
   useEffect(() => {
@@ -78,16 +74,15 @@ export default function Lampade({ puoGestire, fuoco }) {
     setAvviso(null);
     try {
       await api.cambiaStato(l.id, stato);
-      dimentica();
-      setDati((d) => ({ ...d, lampade: d.lampade.map((x) => (x.id === l.id ? { ...x, stato } : x)) }));
+      cambia(LAMPADE, (d) => ({ ...d, lampade: d.lampade.map((x) => (x.id === l.id ? { ...x, stato } : x)) }));
       setAvviso(`«${l.nome}»: ${stato === "in_vendita" ? "di nuovo in vendita" : STATO[stato].toLowerCase()}.`);
     } catch (e) { setAvviso(e.message); }
   };
 
-  if (errore) {
+  if (!dati && voce.errore) {
     return (
       <div className="ric-vuoto">
-        <strong><Icon name="alert-circle" size={16} /> {errore}</strong>
+        <strong><Icon name="alert-circle" size={16} /> {voce.errore.message}</strong>
         <button type="button" className="adm-btn ghost mini" onClick={carica}><Icon name="refresh-cw" size={13} /> Riprova</button>
       </div>
     );
@@ -100,7 +95,7 @@ export default function Lampade({ puoGestire, fuoco }) {
         riga={modifica}
         l2f={lampade.filter((l) => l.fonte === "l2f")}
         onAnnulla={() => setModifica(null)}
-        onSalvata={async (nome) => { dimentica(); setModifica(null); setAvviso(`Lampada «${nome}» salvata.`); await carica(); }}
+        onSalvata={async (nome) => { setModifica(null); setAvviso(`Lampada «${nome}» salvata.`); await rileggiLampade().catch(() => {}); }}
       />
     );
   }
@@ -270,7 +265,7 @@ function SchedaLampada({ l, serie, attacco, uguali, evidenziata, puoGestire, onM
             <span className="ric-prezzo">€ {euro(l.prezzo.valore)}</span>
             <small>{l.fonte === "l2f" ? "prezzo base, IVA esclusa" : "a confezione, IVA esclusa"}</small>
           </React.Fragment>
-        ) : <small className="muto">{l.fonte === "serie" ? "riferimento" : "prezzo non inserito"}</small>}
+        ) : <small className="muto">{l.fonte === "serie" ? "riferimento" : l.prezzo === undefined ? "…" : "prezzo non inserito"}</small>}
       </div>
 
       <p className="ric-s-dire">{l.nota ? <React.Fragment><b>Da dire al cliente:</b> {l.nota}</React.Fragment> : null}</p>

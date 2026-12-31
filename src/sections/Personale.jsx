@@ -250,7 +250,7 @@ export function Personale({ setErr }) {
                     </div>
                     <span className="adm-sub" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
                       vede catalogo e <b>prezzi base</b> per consultare. Le proposte d'ordine
-                      restano ai clienti: per loro si mandano da «Materiale e promozioni».
+                      restano ai clienti: per loro si mandano da «Rappresentanti».
                     </span>
                   </label>
                 </div>

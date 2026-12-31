@@ -74,48 +74,43 @@ async function tutte(costruisci, quandoVaMale) {
   }
 }
 
-export async function caricaFamiglie() {
-  const { data, error } = await supabase.from("ric_famiglie").select("*").eq("attiva", true).order("ordine");
-  if (error) throw errore(error, "Non riesco a caricare i cataloghi. Riprova.");
-  return data ?? [];
-}
-
 const CAMPI_ARTICOLO = "id, famiglia, tipo, marca, codice, misure, note, stato, sostituito_da, verificato_il, fonte, aggiornato_il";
 
-/** I pezzi di una famiglia con codici e applicazioni, senza le foto
- *  (arrivano dopo, con `caricaFoto`, per non far aspettare la ricerca). */
-export async function caricaArticoli(famiglia) {
+/** Tutti i cataloghi a misura in un giro solo: le famiglie e, per ognuna, i pezzi
+ *  con codici e applicazioni. Sono poche centinaia di righe: chiederle insieme costa
+ *  un'attesa invece di tre in fila. Le foto arrivano dopo, con `caricaFoto`. */
+export async function caricaCataloghi() {
   const quando = "Non riesco a caricare il catalogo. Riprova.";
-  const articoli = await tutte(() => supabase.from("ric_articoli").select(CAMPI_ARTICOLO).eq("famiglia", famiglia).order("codice"), quando);
-  const ids = new Set(articoli.map((a) => a.id));
-  const [codici, applicazioni] = await Promise.all([
-    tutte(() => supabase.from("ric_codici").select("articolo_id, tipo, codice, marche, ric_articoli!inner(famiglia)").eq("ric_articoli.famiglia", famiglia).order("id"), quando),
-    tutte(() => supabase.from("ric_applicazioni").select("articolo_id, marca, modello, motore, anni, anno_da, anno_a, oe, pagina, ric_articoli!inner(famiglia)").eq("ric_articoli.famiglia", famiglia).order("id"), quando),
+  const [famiglie, articoli, codici, applicazioni] = await Promise.all([
+    supabase.from("ric_famiglie").select("*").eq("attiva", true).order("ordine").then(({ data, error }) => {
+      if (error) throw errore(error, "Non riesco a caricare i cataloghi. Riprova.");
+      return data ?? [];
+    }),
+    tutte(() => supabase.from("ric_articoli").select(CAMPI_ARTICOLO).order("codice").order("id"), quando),
+    tutte(() => supabase.from("ric_codici").select("articolo_id, tipo, codice, marche").order("id"), quando),
+    tutte(() => supabase.from("ric_applicazioni").select("articolo_id, marca, modello, motore, anni, anno_da, anno_a, oe, pagina").order("id"), quando),
   ]);
   const per = (righe) => {
     const m = new Map();
-    for (const r of righe) {
-      if (!ids.has(r.articolo_id)) continue;
-      const { ric_articoli: _famiglia, ...pulita } = r;
-      if (!m.has(r.articolo_id)) m.set(r.articolo_id, []);
-      m.get(r.articolo_id).push(pulita);
-    }
+    for (const r of righe) { if (!m.has(r.articolo_id)) m.set(r.articolo_id, []); m.get(r.articolo_id).push(r); }
     return m;
   };
   const cod = per(codici), app = per(applicazioni);
-  return articoli.map((a) => ({
-    ...a,
-    codici: (cod.get(a.id) ?? []).filter((c) => !(c.tipo === "fornitore" && c.codice === a.codice)),
-    applicazioni: (app.get(a.id) ?? []).sort((x, y) => x.marca.localeCompare(y.marca, "it") || String(x.modello).localeCompare(String(y.modello), "it")),
-  }));
+  const perFamiglia = Object.fromEntries(famiglie.map((f) => [f.codice, []]));
+  for (const a of articoli) {
+    perFamiglia[a.famiglia]?.push({
+      ...a,
+      codici: (cod.get(a.id) ?? []).filter((c) => !(c.tipo === "fornitore" && c.codice === a.codice)),
+      applicazioni: (app.get(a.id) ?? []).sort((x, y) => x.marca.localeCompare(y.marca, "it") || String(x.modello).localeCompare(String(y.modello), "it")),
+    });
+  }
+  return { famiglie, articoli: perFamiglia };
 }
 
-/** { idArticolo: foto } per una famiglia. Se non arrivano, si vedono i disegni. */
-export async function caricaFoto(famiglia) {
-  try {
-    const righe = await tutte(() => supabase.from("ric_articoli").select("id, foto").eq("famiglia", famiglia).not("foto", "is", null).order("id"), "");
-    return Object.fromEntries(righe.map((r) => [r.id, r.foto]));
-  } catch { return {}; }
+/** { idArticolo: foto }. Se non arrivano, si vedono i disegni. */
+export async function caricaFoto() {
+  const righe = await tutte(() => supabase.from("ric_articoli").select("id, foto").not("foto", "is", null).order("id"), "Non riesco a caricare le foto.");
+  return Object.fromEntries(righe.map((r) => [r.id, r.foto]));
 }
 
 /** Il manager cambia lo stato o le note di un pezzo. Torna la riga aggiornata. */

@@ -1,6 +1,7 @@
 /* I riquadri degli strumenti (lampade, crociere, olio). Stanno nella propria pagina,
    quindi separati dagli stili delle sezioni, che arrivano solo aprendole. */
-.ric-widget { display: grid; gap: 10px; align-content: start; }
+.ric-widget { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ric-widget > * { flex: none; } .ric-widget > .dk-ci-sta, .ric-w-colonna > .dk-ci-sta { flex: 1 1 0; }
 .ric-widget form { display: block; }
 .ric-widget-campo {
   width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--text-strong); border-radius: 6px;
@@ -9,8 +10,6 @@
 .ric-widget-campo::placeholder { color: var(--text-muted); font-weight: 500; }
 .ric-widget-campo:focus-visible, .ric-widget button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
-.ric-widget-attacchi { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; }
-@container (max-width: 420px) { .ric-widget-attacchi.sei { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ric-widget-attacco {
   min-height: 44px; padding: 4px 2px; border: 2px solid var(--text-strong); border-radius: 6px; background: var(--surface-card);
   color: var(--text-strong); cursor: pointer; font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 16px;
@@ -29,39 +28,28 @@
   min-height: 40px; padding: 4px 14px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-card);
   color: var(--text-strong); cursor: pointer; font: inherit; font-weight: var(--fw-semibold, 600);
 }
-.ric-widget-righe { display: grid; gap: 6px; }
-.ric-widget-riga {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; min-height: 48px; padding: 6px 12px; cursor: pointer;
-  border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card); color: var(--text-strong); text-align: left; font: inherit;
-}
-.ric-widget-riga:hover { border-color: var(--text-strong); }
-.ric-widget-riga b { font-family: var(--font-brand); font-weight: var(--fw-extrabold); font-size: 15px; overflow-wrap: anywhere; }
-.ric-widget-riga span { grid-column: 1; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
-.ric-widget-riga em { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: 14px; font-weight: var(--fw-bold); color: var(--text-muted); white-space: nowrap; }
-.ric-widget-riga em.uguale { color: var(--status-success); }
-.ric-widget-riga em.vecchio { grid-row: auto; color: var(--status-danger); font-size: 13px; }
 .ric-widget-nota { margin: 0; font-size: 14px; color: var(--text-muted); }
 .ric-widget-nota button { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-weight: var(--fw-bold); color: var(--cra-red); text-decoration: underline; }
-.ric-widget-tutti {
-  justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 4px 0; border: 0; background: none; cursor: pointer;
-  color: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 15px; text-align: left;
-}
+/* largo: due colonne. Quando lo decide il riquadro, che conosce il suo spazio. */
+.ric-widget.due { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); gap: 20px; }
+.ric-widget.lampade.due { grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px 14px; }
+.lampade.due > .ric-w-attacchi { grid-column: 1 / -1; }
+.lampade.due .ric-w-carta { align-items: flex-start; } .lampade.due .ric-w-carta > b { display: none; }
+/* in un riquadro la riga è bassa: un nome lungo finisce coi puntini, così ne entrano di più */
+.dk-corpo .ric-w-riga:not(.alta) { padding: 3px 6px 3px 12px; }
+.dk-corpo .ric-w-riga:not(.alta) .ric-w-apri b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* le etichette che non entrano nella riga spariscono intere, non a metà parola */
+.dk-corpo .ric-w-riga:not(.alta) .ric-w-apri > span { height: 18px; line-height: 18px; overflow: hidden; }
+.ric-w-colonna > .dk-altri, .ric-widget > .dk-altri { margin-top: auto; }
+.ric-w-colonna { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: hidden; }
+.ric-w-colonna > * { flex: none; }
 
-/* ── la versione grande: due colonne, quando c'è posto ────────────────────
-   Conta lo spazio vero del riquadro, non la sua misura nominale: un «2x1» sul
-   telefono è largo quanto un «1x1» e va in colonna. */
-.ric-widget { container-type: inline-size; }
-.ric-w-due { display: grid; gap: 12px; }
-.ric-w-colonna { display: grid; gap: 10px; align-content: start; min-width: 0; }
-@container (min-width: 640px) {
-  .ric-w-due { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
-  /* la colonna di sinistra è stretta: sei attacchi su due righe */
-  .ric-w-due .ric-widget-attacchi.sei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-.ric-w-attacchi { display: grid; gap: 6px; }
+/* gli attacchi in fila, l'ultima casella è il menu degli altri */
+.ric-w-attacchi { display: flex; gap: 6px; }
+.ric-w-attacchi > button { flex: 1 1 0; min-width: 0; }
+.ric-w-attacchi > select { flex: 0 0 90px; }
 .ric-w-altri {
-  width: 100%; min-height: 44px; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card);
+  min-width: 0; min-height: 44px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card);
   color: var(--text-strong); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 16px;
 }
 .ric-w-altri.on { border: 2px solid var(--text-strong); background: var(--text-strong); color: var(--surface-card); }
@@ -73,10 +61,10 @@
 .ric-w-carta dl { margin: 0; display: grid; gap: 3px; min-width: 0; }
 .ric-w-carta dl > div { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .ric-w-carta dt { font-size: 12px; color: var(--text-muted); }
-.ric-w-carta dd { margin: 0; font-size: 14px; line-height: 1.3; font-weight: var(--fw-semibold, 600); color: var(--text-strong); overflow-wrap: anywhere; }
+.ric-w-carta dd { margin: 0; font-size: 14px; line-height: 1.3; font-weight: var(--fw-semibold, 600); color: var(--text-strong); overflow-wrap: break-word; }
 
 /* righe: a sinistra cosa è (si tocca per aprirlo), a destra il codice */
-.ric-w-righe { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ric-w-righe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--colonne, 1), minmax(0, 1fr)); gap: 6px; }
 .ric-w-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 6px 6px 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card); }
 .ric-w-riga:hover { border-color: var(--text-strong); }
 .ric-w-apri { flex: 1 1 160px; min-width: 0; min-height: 44px; display: grid; gap: 3px; align-content: center; padding: 0; border: 0; background: none; color: var(--text-strong); text-align: left; cursor: pointer; font: inherit; }
@@ -111,9 +99,11 @@
 .ric-w-spiega { margin: 0; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 6px; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
 
 /* il disegno della crociera (gli stessi tratti della pagina Ricambi) */
-.ric-w-disegno { margin: 0; display: grid; gap: 6px; padding: 10px; border-radius: 6px; background: var(--surface-subtle); }
+.ric-w-disegno { margin: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-height: 0; padding: 8px 10px; border-radius: 6px; background: var(--surface-subtle); overflow: hidden; }
+.ric-widget:not(.due) > .ric-w-disegno { flex: 0 1 190px; }
 .ric-w-disegno figcaption { font-size: 13px; line-height: 1.35; color: var(--text-muted); }
-.ric-w-disegno .ric-disegno-pezzo { width: 100%; max-height: 190px; height: auto; display: block; }
+.ric-w-disegno figcaption { flex: none; }
+.ric-w-disegno .ric-disegno-pezzo { flex: 0 1 auto; min-height: 0; width: 100%; max-height: 260px; height: 100%; display: block; }
 .ric-w-disegno .pezzo { fill: var(--char-300, #b7bfbb); stroke: var(--char-600, #59625e); stroke-width: 1.5; }
 .ric-w-disegno .rullo { fill: var(--char-200, #d9dedc); stroke: var(--char-600, #59625e); stroke-width: 1.5; }
 .ric-w-disegno .foro { fill: var(--surface-card, #fff); stroke: var(--char-600, #59625e); stroke-width: 1.2; }

@@ -1,7 +1,8 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
-import * as api from "./api.js";
-import { dimentica } from "./cache.js";
+import { cambia, rinnova, useDispensa } from "../../lib/dispensa.js";
+import { DatiVecchi } from "../../components/DatiVecchi.jsx";
+import { CATALOGHI, FOTO, LAMPADE } from "./cache.js";
 import Lampade from "./Lampade.jsx";
 import CatalogoMisura from "./CatalogoMisura.jsx";
 import { cerca as cercaLampada } from "./lampade.js";
@@ -35,31 +36,20 @@ function leggiFuoco(fuoco) {
   return { vista };
 }
 
+const NIENTE = {}, NESSUNA = [];
+
 export default function Ricambi(props) {
   const { puoGestire, fuoco } = props;
   const [vista, setVista] = useState("home");
   const [richiesta, setRichiesta] = useState(null);
   const [fuocoLampade, setFuocoLampade] = useState(null);
-  const [famiglie, setFamiglie] = useState(null);
-  const [articoli, setArticoli] = useState({});
-  const [foto, setFoto] = useState({});
-  const [lampade, setLampade] = useState([]);
-  const [errore, setErrore] = useState(null);
-
-  const carica = useCallback(async () => {
-    setErrore(null);
-    try {
-      const [fam, lamp] = await Promise.all([api.caricaFamiglie(), api.caricaLampade().catch(() => ({ lampade: [] }))]);
-      const perFamiglia = {};
-      await Promise.all(fam.map(async (f) => { perFamiglia[f.codice] = await api.caricaArticoli(f.codice); }));
-      setFamiglie(fam);
-      setArticoli(perFamiglia);
-      setLampade(lamp.lampade ?? []);
-      // le foto dopo: la ricerca funziona già senza
-      for (const f of fam) api.caricaFoto(f.codice).then((m) => setFoto((x) => ({ ...x, ...m })));
-    } catch (e) { setErrore(e.message); }
-  }, []);
-  useEffect(() => { carica(); }, [carica]);
+  /* Si apre subito con quello che c'è in casa; se è cambiato qualcosa si aggiorna da sola. */
+  const cataloghi = useDispensa(CATALOGHI);
+  const { dati: listaLampade } = useDispensa(LAMPADE);
+  const { dati: foto = NIENTE } = useDispensa(FOTO);
+  const { famiglie, articoli } = cataloghi.dati ?? {};
+  const lampade = listaLampade?.lampade ?? NESSUNA;
+  const riprova = () => rinnova(CATALOGHI).catch(() => {});
 
   useEffect(() => {
     const f = leggiFuoco(fuoco);
@@ -69,13 +59,10 @@ export default function Ricambi(props) {
     if (f.richiesta) setRichiesta(f.richiesta);
   }, [fuoco]);
 
-  const aggiornaArticolo = useCallback((riga) => {
-    dimentica();
-    setArticoli((tutti) => ({
-      ...tutti,
-      [riga.famiglia]: (tutti[riga.famiglia] ?? []).map((a) => (a.id === riga.id ? { ...a, ...riga } : a)),
-    }));
-  }, []);
+  const aggiornaArticolo = useCallback((riga) => cambia(CATALOGHI, (d) => ({
+    ...d,
+    articoli: { ...d.articoli, [riga.famiglia]: (d.articoli[riga.famiglia] ?? []).map((a) => (a.id === riga.id ? { ...a, ...riga } : a)) },
+  })), []);
 
   const apri = (v, opzioni = {}) => {
     setVista(v);
@@ -84,11 +71,11 @@ export default function Ricambi(props) {
     window.scrollTo?.({ top: 0, behavior: "smooth" });
   };
 
-  if (errore) {
+  if (!famiglie && cataloghi.errore) {
     return (
       <div className="ric-vuoto">
-        <strong><Icon name="alert-circle" size={16} /> {errore}</strong>
-        <button type="button" className="adm-btn ghost mini" onClick={carica}><Icon name="refresh-cw" size={13} /> Riprova</button>
+        <strong><Icon name="alert-circle" size={16} /> {cataloghi.errore.message}</strong>
+        <button type="button" className="adm-btn ghost mini" onClick={riprova}><Icon name="refresh-cw" size={13} /> Riprova</button>
       </div>
     );
   }
@@ -113,6 +100,7 @@ export default function Ricambi(props) {
         <p className="ric-testata-spiega">{spiega}</p>
         {vista !== "home" && <div className="ric-striscia" />}
       </header>
+      {vista !== "lampade" && <DatiVecchi voce={cataloghi} riprova={riprova} />}
 
       {vista === "home" && (
         <Ingresso famiglie={famiglie} articoli={articoli} lampade={lampade} apri={apri} />

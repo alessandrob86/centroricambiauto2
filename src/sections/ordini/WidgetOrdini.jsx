@@ -1,11 +1,14 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
+import { CheCiSta } from "../desk/CheCiSta.jsx";
+import "./widget.css";
 
 const { useEffect, useState } = React;
 
 /* Il riquadro «Ordini ai fornitori» della propria pagina.
-   Piccolo: quante bozze sono aperte e la più recente, con il pulsante per aprirla.
-   Grande: le bozze aperte una per riga (fornitore e pezzi per polo) e gli ultimi inviati.
+   Basso: quante bozze sono aperte e la più recente, con il pulsante per aprirla.
+   Più alto: le bozze una per riga (fornitore e pezzi per polo) e sotto gli ultimi
+   inviati, quanti ne entrano; largo, le due cose affiancate.
    Lo vede solo chi è abilitato alla sezione; i numeri arrivano dal database. */
 let memoria = null;
 function leggi() {
@@ -21,8 +24,8 @@ function leggi() {
 const pz = (n) => Number(n || 0).toLocaleString("it-IT");
 const giorno = (iso) => (iso ? new Date(iso).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }) : "");
 
-export default function WidgetOrdini({ taglia, vaiA }) {
-  const grande = taglia !== "1x1";
+export default function WidgetOrdini({ posto, vaiA }) {
+  const w = posto?.w ?? 340, h = posto?.h ?? 400;
   const [dati, setDati] = useState(null);
   const [errore, setErrore] = useState(null);
 
@@ -41,52 +44,56 @@ export default function WidgetOrdini({ taglia, vaiA }) {
   const nome = (o) => dati.fornitori.get(o.fornitore_id)?.nome ?? "";
   const colore = (o) => dati.fornitori.get(o.fornitore_id)?.colore ?? "var(--cra-red)";
 
-  if (!grande) {
+  const vai = (
+    <button type="button" className="dk-altri" onClick={() => apri(null)}>
+      {bozze.length ? "Vai agli ordini" : "Nuovo ordine"} <Icon name="chevron-right" size={14} />
+    </button>
+  );
+  if (h < 160) {
     const ultima = bozze[0];
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <b style={{ fontSize: "var(--fs-3xl)", fontWeight: "var(--fw-black)", lineHeight: 1, color: "var(--text-strong)" }}>{bozze.length}</b>
-          <span className="dip-sub">{bozze.length === 1 ? "bozza aperta" : "bozze aperte"}</span>
-        </div>
-        {ultima ? (
-          <button type="button" className="adm-btn" onClick={() => apri(ultima)} style={{ justifyContent: "flex-start", textAlign: "left" }}>
-            <Icon name="truck" size={15} /> {nome(ultima)}: {pz(ultima.conto.fio + ultima.conto.nap)} pz
-          </button>
-        ) : (
-          <button type="button" className="adm-btn" onClick={() => apri(null)}><Icon name="plus" size={15} /> Nuovo ordine</button>
-        )}
+      <div className="orw">
+        <button type="button" className="dk-mini" onClick={() => apri(ultima ?? null)}>
+          <b>{bozze.length}</b>
+          <span>{bozze.length === 1 ? "bozza aperta" : "bozze aperte"}{ultima && <React.Fragment><br />{nome(ultima)}: {pz(ultima.conto.fio + ultima.conto.nap)} pz</React.Fragment>}</span>
+        </button>
+        {h >= 110 && vai}
       </div>
     );
   }
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {bozze.length === 0 && <p className="dip-sub">Nessuna bozza aperta.</p>}
-      {bozze.slice(0, 4).map((o) => (
-        <button key={o.id} type="button" onClick={() => apri(o)}
-          style={{ display: "grid", gridTemplateColumns: "10px minmax(0,1fr) auto", gap: 10, alignItems: "center", padding: "8px 10px", minHeight: 48, border: "1px solid var(--border-subtle)", borderRadius: 4, background: "var(--cra-white)", cursor: "pointer", textAlign: "left", font: "inherit" }}>
-          <i aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: colore(o) }} />
-          <span style={{ minWidth: 0 }}>
-            <b style={{ display: "block", color: "var(--text-strong)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nome(o)} · {o.titolo}</b>
+  const elencoBozze = bozze.length === 0 ? <p className="dip-sub">Nessuna bozza aperta.</p> : (
+    <CheCiSta className="orw-righe" libero={!posto} massimo={posto ? 40 : 4}
+      dopo={(visti) => bozze.length > visti && <span className="dip-sub">{bozze.length - visti === 1 ? "e un'altra bozza" : `e altre ${bozze.length - visti} bozze`}</span>}>
+      {bozze.map((o) => (
+        <button key={o.id} type="button" className="orw-bozza" onClick={() => apri(o)}>
+          <i aria-hidden="true" style={{ background: colore(o) }} />
+          <span>
+            <b>{nome(o)} · {o.titolo}</b>
             <span className="dip-sub">Fiorenzuola {pz(o.conto.fio)} · Napoli {pz(o.conto.nap)}</span>
           </span>
-          <b style={{ fontSize: "var(--fs-lg)", color: "var(--text-strong)" }}>{pz(o.conto.fio + o.conto.nap)}<small className="dip-sub"> pz</small></b>
+          <b className="orw-pezzi">{pz(o.conto.fio + o.conto.nap)}<small> pz</small></b>
         </button>
       ))}
-      {bozze.length > 4 && <span className="dip-sub">e altre {bozze.length - 4}</span>}
-      {inviati.length > 0 && (
-        <div>
-          <span className="dip-sub" style={{ textTransform: "uppercase", fontWeight: 700, fontSize: "var(--fs-2xs)" }}>Ultimi inviati</span>
-          {inviati.slice(0, 2).map((o) => (
-            <button key={o.id} type="button" onClick={() => apri(o)}
-              style={{ display: "flex", width: "100%", gap: 8, justifyContent: "space-between", padding: "6px 0", border: 0, borderBottom: "1px solid var(--border-subtle)", background: "none", cursor: "pointer", font: "inherit", textAlign: "left" }}>
-              <span>{giorno(o.inviato_il)} · {nome(o)}</span><b>{pz(o.conto.fio + o.conto.nap)} pz</b>
-            </button>
-          ))}
-        </div>
-      )}
-      <button type="button" className="adm-btn" onClick={() => apri(null)} style={{ alignSelf: "flex-start" }}><Icon name="truck" size={15} /> Vai agli ordini</button>
+    </CheCiSta>
+  );
+  const elencoInviati = inviati.length > 0 && (
+    <div className="orw-inviati">
+      <h3>Ultimi inviati</h3>
+      <CheCiSta className="orw-righe strette" libero={!posto} massimo={posto ? 40 : 2}>
+        {inviati.map((o) => (
+          <button key={o.id} type="button" onClick={() => apri(o)}>
+            <span>{giorno(o.inviato_il)} · {nome(o)}</span><b>{pz(o.conto.fio + o.conto.nap)} pz</b>
+          </button>
+        ))}
+      </CheCiSta>
+    </div>
+  );
+  const due = w >= 560, conInviati = elencoInviati && (due || h >= 300);
+  return (
+    <div className="orw">
+      <div className={`orw-corpo ${due && conInviati ? "due" : ""}`}><div className="orw-aperte">{elencoBozze}</div>{conInviati && elencoInviati}</div>
+      {vai}
     </div>
   );
 }

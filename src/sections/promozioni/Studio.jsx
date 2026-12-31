@@ -6,15 +6,18 @@ import { caricaFile } from "../../lib/internoApi.js";
 import { MARCHI, LOGHI } from "../../lib/marchi.js";
 import { CAMPAGNE, STELLA, campagnaDi, scrittaDi } from "./campagne.js";
 import { FORMATI } from "./formati.js";
-import { disegna, file as creaFile, marchioDi, raccogli } from "./disegno.js";
-import { buona, chiaveDi, daRiga, daSalvare, etichettaDi, partenza, pezziPrezzo, testiDi } from "./conti.js";
+import { disegna, file as creaFile, marchioDi, perChatGPT, piccola, raccogli } from "./disegno.js";
+import { MODI, STANDARD, buona, chiaveDi, daRiga, daSalvare, etichettaDi, partenza, pezziPrezzo, testiDi } from "./conti.js";
 import * as api from "./api.js";
+import { Attesa, Figura, Modi, Proposte } from "./Proposte.jsx";
 import { Regole } from "./Regole.jsx";
 import "./stile.css";
 
 /* «Crea l'immagine»: una finestra a tutto schermo. Da una parte l'immagine, dall'altra
-   le domande. Mentre si scrive si vede una bozza, gratis; poi ChatGPT disegna quella
-   vera, fino a tre proposte, e se ne tiene una. */
+   le domande. Mentre si scrive si vede l'immagine standard, fatta dal sito e gratis: si
+   può salvare così, oppure ChatGPT ne prepara fino a tre versioni (la standard abbellita,
+   con un altro sfondo, inventata da capo). Se ne sceglie una: la si salva, e le altre si
+   cancellano, o se ne fanno fare altre tre in quello stile. */
 
 const { useCallback, useEffect, useMemo, useRef, useState } = React;
 const Segno = ({ di, size = 24 }) => (
@@ -33,13 +36,6 @@ const logoDelMarchio = (nome) => { const n = (nome ?? "").trim().toLowerCase(); 
 function Campo({ nome, nota, children, largo }) {
   return <label className={`pi-campo ${largo ? "largo" : ""}`}><span>{nome}</span>{children}{nota && <em>{nota}</em>}</label>;
 }
-/** Una figura del deposito, chiesta quando serve. */
-function Figura({ via, url, alt = "" }) {
-  const [u, setU] = useState(url ?? null);
-  useEffect(() => { let vivo = true; if (via) api.fileDeposito(via).then((x) => { if (vivo) setU(x); }).catch(() => {}); else setU(url ?? null); return () => { vivo = false; }; }, [via, url]);
-  return u ? <img src={u} alt={alt} crossOrigin={u.startsWith("blob:") ? undefined : "anonymous"} loading="lazy" /> : null;
-}
-
 /* ── il prodotto: si cerca nel catalogo o si carica la foto, anche scattata adesso ── */
 function Prodotto({ d, cambia, setErr }) {
   const [trovati, setTrovati] = useState([]), [cerca, setCerca] = useState(false), [carico, setCarico] = useState(false);
@@ -115,47 +111,39 @@ function Loghi({ d, cambia }) {
   );
 }
 
-const Attesa = ({ inCorso }) => {
-  const [passati, setPassati] = useState(0);
-  useEffect(() => { const guarda = () => setPassati(Math.max(0, Math.round((Date.now() - inCorso.da) / 1000))), t = setInterval(guarda, 1000); guarda(); return () => clearInterval(t); }, [inCorso.da]);
-  return (
-    <div className="pi-attesa" role="status"><span className="pi-barra" aria-hidden="true" />
-      <b>{inCorso.quante > 1 ? `ChatGPT prepara ${inCorso.quante} proposte…` : "ChatGPT sta disegnando…"}</b>
-      <span>{passati < 25 ? "Ci vuole un minuto o due." : `Sono passati ${passati} secondi. Se chiudi non perdi niente: le ritrovi fra gli ultimi disegni.`}</span></div>
-  );
-};
-
 export default function Studio({ form, onUsa, onChiudi }) {
   const { user, isAdmin } = useAuth();
   const [d, setD] = useState(() => partenza(form)), [err, setErr] = useState(null), [toccato, setToccato] = useState(false);
-  const [quante, setQuante] = useState(3), [correzione, setCorrezione] = useState("");
+  const [modi, setModi] = useState(() => MODI.map((m) => m.id)), [correzione, setCorrezione] = useState(""), [mia, setMia] = useState(null);
   const [inCorso, setInCorso] = useState(null), [ultimi, setUltimi] = useState([]), [salvo, setSalvo] = useState(false);
   const [esito, setEsito] = useState({ troppo: [], manca: [], pronta: false });
   const tela = useRef(null), mini = useRef(null), finestra = useRef(null), vivo = useRef(true);
   const cambia = useCallback((c) => { setToccato(true); setD((x) => ({ ...x, ...(typeof c === "function" ? c(x) : c) })); }, []);
 
   const F = FORMATI[d.formato], proposte = useMemo(() => (d.proposte[d.formato] ?? []).filter((x) => x.chiave === chiaveDi(d)), [d]);
-  const scelta = buona(d), vecchia = !scelta && (d.proposte[d.formato] ?? []).length > 0;
+  const scelta = buona(d), vecchia = !proposte.length && (d.proposte[d.formato] ?? []).length > 0;
   /* già fatta in un'altra forma: questa si fa uguale */
-  const sorella = scelta ? null : Object.keys(FORMATI).map((f) => buona(d, f)).find(Boolean);
+  const sorella = proposte.length ? null : Object.keys(FORMATI).map((f) => buona(d, f)).find(Boolean);
 
   /* il disegno: riparte a ogni cambio, e uno vecchio non copre mai quello nuovo */
-  const giro = useRef(0), via = scelta?.via ?? null;
+  const giro = useRef(0), via = scelta?.via ?? null, modo = scelta?.modo ?? null, inFila = proposte.length > 0 || !!inCorso?.modi;
   useEffect(() => {
     const mio = ++giro.current;
     setEsito((x) => ({ ...x, pronta: false }));
     const t = setTimeout(async () => {
       try {
         const manca = [], prendi = (v, nome) => (v ? api.fileDeposito(v).catch(() => { manca.push(nome); return null; }) : null);
-        const testi = testiDi(d), [intera, foto] = await Promise.all([prendi(via, "il disegno di ChatGPT"), via ? null : d.foto ? prendi(d.foto, "la foto del prodotto") : d.foto_catalogo]);
-        const r = await raccogli(d, { intera, foto }); if (mio !== giro.current || !tela.current) return;
-        const troppo = disegna(tela.current, { ...d, ...testi }, r);
+        const dati = { ...d, ...testiDi(d) }, [intera, foto] = await Promise.all([prendi(via, "il disegno di ChatGPT"), via && !inFila ? null : d.foto ? prendi(d.foto, "la foto del prodotto") : d.foto_catalogo]);
+        const r = { ...(await raccogli(d, { intera, foto: via ? null : foto })), modo }, s = via && inFila ? await raccogli(d, { foto }) : null; if (mio !== giro.current || !tela.current) return;
+        const troppo = disegna(tela.current, dati, r);
+        /* la standard resta nella fila anche mentre si guarda un'altra */
+        if (inFila) { const c = s ? document.createElement("canvas") : tela.current; if (s) disegna(c, dati, s); setMia(piccola(c)); }
         const m = mini.current; if (m) { m.width = 200; m.height = Math.round((200 * tela.current.height) / tela.current.width); m.getContext("2d").drawImage(tela.current, 0, 0, m.width, m.height); }
         setEsito({ troppo, manca: [...manca, ...r.manca], pronta: !via || !!r.intera });
       } catch (e) { console.error("immagine promozione", e); if (mio === giro.current) setErr("Non riesco a mostrare l'immagine: chiudi e riapri questa finestra."); }
     }, 90);
     return () => clearTimeout(t);
-  }, [d, via]);
+  }, [d, via, modo, inFila]);
 
   const rileggi = useCallback(() => api.ultimiDisegni().then((x) => { if (vivo.current) setUltimi(x); }).catch(() => {}), []);
   useEffect(() => {
@@ -173,7 +161,9 @@ export default function Studio({ form, onUsa, onChiudi }) {
       const nuove = (righe ?? []).filter((x) => x.stato === "pronta" && !viste.has(x.id)); nuove.forEach((x) => viste.add(x.id));
       if (nuove.length && !inCorso.ripresa) cambia((x) => {
         const f = inCorso.formato, prima = (x.proposte[f] ?? []).filter((y) => y.chiave === inCorso.chiave && !nuove.some((z) => z.id === y.id)), mia = viste.size === nuove.length;
-        return { proposte: { ...x.proposte, [f]: [...prima, ...nuove.map((y) => ({ id: y.id, via: y.percorso, chiave: inCorso.chiave }))] }, scelte: { ...x.scelte, ...(mia ? { [f]: nuove[0].id } : {}) } };
+        /* arrivano quando vogliono, ma nella fila stanno nell'ordine in cui sono state chieste */
+        const posto = (y) => inCorso.ids.indexOf(y.id), fila = [...prima, ...nuove.map((y) => ({ id: y.id, via: y.percorso, modo: y.dati?.modo ?? null, chiave: inCorso.chiave }))].sort((a, b) => posto(a) - posto(b));
+        return { proposte: { ...x.proposte, [f]: fila }, scelte: { ...x.scelte, ...(mia ? { [f]: nuove[0].id } : {}) } };
       });
       if (righe && !righe.some((x) => x.stato === "in_corso")) {
         const guasti = righe.filter((x) => x.stato === "errore");
@@ -186,12 +176,16 @@ export default function Studio({ form, onUsa, onChiudi }) {
     t = setTimeout(guarda, 2500); return () => { attivo = false; clearTimeout(t); };
   }, [inCorso, cambia, rileggi]);
 
-  const crea = async (extra = {}) => {
-    const n = extra.da ? 1 : quante, chiave = chiaveDi(d), formato = d.formato, da = Date.now();
-    setErr(null); setInCorso({ ids: null, quante: n, da }); finestra.current?.querySelector(".pi-corpo")?.scrollTo({ top: 0, behavior: "smooth" });
+  /* senza niente: una proposta per ogni modo acceso. `simili`: altre tre nello stile di quella
+     scelta. `da` da solo: la stessa in un'altra forma, o corretta. */
+  const crea = async ({ simili = false, ...extra } = {}) => {
+    const accesi = MODI.map((m) => m.id).filter((x) => modi.includes(x)), suoi = simili ? Array(3).fill(extra.modo ?? "libera") : extra.da ? [extra.modo ?? "libera"] : accesi, da = Date.now(), chiave = chiaveDi(d), formato = d.formato;
+    const { modo: _, ...resto } = extra;
+    setErr(null); setInCorso({ ids: null, modi: suoi, quante: suoi.length, da, formato, chiave }); for (const x of finestra.current?.querySelectorAll(".pi-corpo, .pi-vista") ?? []) x.scrollTo({ top: 0, behavior: "smooth" });
     try {
-      const { ids } = await api.creaImmagini({ campagna: d.campagna, formato, ...testiDi(d), articolo: d.articolo.trim(), indicazioni: d.indicazioni.trim(), dettagli: d.dettagli.trim(), stile: d.stile, marchi: d.marchi, foto: d.foto, prodotto_id: !d.foto && d.foto_catalogo ? d.prodotto_id : null, quante: n, ...extra });
-      setCorrezione(""); setInCorso({ ids, quante: ids.length, da, formato, chiave });
+      const base = !extra.correzione && suoi.some((x) => x !== "libera") ? await perChatGPT(d, d.foto ? await api.fileDeposito(d.foto) : d.foto_catalogo).catch(() => { throw new Error("Non riesco a preparare l'immagine standard: riprova."); }) : null;
+      const { ids } = await api.creaImmagini({ campagna: d.campagna, formato, ...testiDi(d), articolo: d.articolo.trim(), indicazioni: d.indicazioni.trim(), dettagli: d.dettagli.trim(), stile: d.stile, marchi: d.marchi, foto: d.foto, prodotto_id: !d.foto && d.foto_catalogo ? d.prodotto_id : null, modi: simili ? [suoi[0]] : suoi, base, simili, ...resto });
+      setCorrezione(""); setInCorso({ ids, modi: suoi.slice(0, ids.length), quante: ids.length, da, formato, chiave });
     } catch (e) { setInCorso(null); setErr(e.message); }
   };
 
@@ -215,13 +209,16 @@ export default function Studio({ form, onUsa, onChiudi }) {
     : d.modo === "prezzo" && d.prezzo.trim() && !pezziPrezzo(d.prezzo) ? "Il prezzo non si legge: scrivilo così, 49,90."
       : d.modo === "prezzo" && d.prima.trim() && !pezziPrezzo(d.prima) ? "Il prezzo di prima non si legge: scrivilo così, 59,90." : null;
   const fermo = !!inCorso && !inCorso.ripresa;
+  /* i posti ancora vuoti della fila, solo nella forma che si sta disegnando */
+  const inArrivo = !fermo || inCorso.formato !== d.formato ? [] : inCorso.modi.filter((_, i) => !inCorso.ids || !proposte.some((x) => x.id === inCorso.ids[i]));
+  const nuove = modi.length === 1 ? "Crea 1 proposta con ChatGPT" : `Crea ${modi.length} proposte con ChatGPT`;
 
   const usa = async () => {
     setSalvo(true); setErr(null);
     try {
       const f = await creaFile(tela.current), dove = await caricaFile(new File([f], "promozione.jpg", { type: "image/jpeg" }), "immagini"), locandina = daSalvare(d);
       const tieni = Object.values(locandina.scelte), tutte = Object.values(d.proposte).flat().map((x) => x.id);
-      if (scelta) api.scegli(tieni, tutte.filter((x) => !tieni.includes(x))).catch(() => {});
+      if (tutte.length) api.scegli(tieni, tutte.filter((x) => !tieni.includes(x))).catch(() => {});
       onUsa({ immagine: dove, locandina });
     } catch { setErr("Non riesco a salvare l'immagine: riprova."); setSalvo(false); }
   };
@@ -235,23 +232,21 @@ export default function Studio({ form, onUsa, onChiudi }) {
     <div className="pi-studio" role="dialog" aria-modal="true" aria-labelledby="pi-titolo" tabIndex={-1} ref={finestra}>
       <header className="pi-testata"><h2 id="pi-titolo">Crea l'immagine</h2><button type="button" className="adm-btn ghost" onClick={chiudi}><Icon name="x" size={18} /> Chiudi</button></header>
       <div className="pi-corpo">
-        <div className="pi-vista">
-          <div className="pi-tela" style={{ "--w": F.w, "--h": F.h }}><canvas ref={tela} role="img" aria-label={`${scelta ? "Immagine" : "Bozza"}: ${d.titolo || "senza titolo"}`} />{!scelta && <span className="pi-bozza">Bozza</span>}</div>
+        <div className={`pi-vista ${proposte.length || inArrivo.length ? "con-fila" : ""}`}>
+          <div className="pi-tela" style={{ "--w": F.w, "--h": F.h }}><canvas ref={tela} role="img" aria-label={`${scelta ? "Immagine di ChatGPT" : "Immagine standard"}: ${d.titolo || "senza titolo"}`} />{!scelta && <span className="pi-bozza">Standard</span>}</div>
+          {(proposte.length > 0 || inArrivo.length > 0) && <Proposte proposte={proposte} scelta={scelta?.id ?? STANDARD} standard={mia} inArrivo={inArrivo} forma={F} onScegli={(id) => cambia((y) => ({ scelte: { ...y.scelte, [y.formato]: id } }))} />}
           {inCorso && <Attesa inCorso={inCorso} />}
-          {proposte.length > 1 && (
-            <div className="pi-proposte" role="group" aria-label="Le proposte">
-              {proposte.map((x, i) => <button key={x.id} type="button" className={x.id === scelta?.id ? "si" : ""} aria-pressed={x.id === scelta?.id} aria-label={`Proposta ${i + 1}`} style={{ aspectRatio: `${F.w}/${F.h}` }} onClick={() => cambia((y) => ({ scelte: { ...y.scelte, [y.formato]: x.id } }))}><Figura via={x.via} />{x.id === scelta?.id && <i><Icon name="check" size={15} /></i>}</button>)}
-              <p className="pi-nota">Tocca quella che ti piace. Quando la usi, le altre si cancellano.</p>
-            </div>
-          )}
+          {!fermo && (proposte.length > 0
+            ? <p className="pi-nota">Tocca quella che ti piace. Poi salvala, e le altre si cancellano{scelta ? ", oppure fanne fare altre 3 nel suo stile" : ""}.</p>
+            : !vecchia && <p className="pi-nota">Questa la fa il sito, gratis. Puoi salvarla così o farla migliorare da ChatGPT.</p>)}
           {scelta && !fermo && (
             <div className="pi-dopo">
-              <p className="pi-controlla">Prima di usarla controlla {testiDi(d).prezzo ? <>il prezzo, <b>{testiDi(d).prezzo}</b>, e le scritte</> : "le scritte"}: ChatGPT ogni tanto sbaglia una lettera.</p>
-              <form className="pi-correggi" onSubmit={(e) => { e.preventDefault(); if (correzione.trim()) crea({ da: scelta.via, correzione: correzione.trim() }); }}>
+              <p className="pi-controlla">Prima di salvarla controlla {testiDi(d).prezzo ? <>il prezzo, <b>{testiDi(d).prezzo}</b>, e le scritte</> : "le scritte"}: ChatGPT ogni tanto sbaglia una lettera.</p>
+              <form className="pi-correggi" onSubmit={(e) => { e.preventDefault(); if (correzione.trim()) crea({ da: scelta.via, modo: scelta.modo, correzione: correzione.trim() }); }}>
                 <Campo nome="Vuoi cambiare qualcosa?" largo><input type="text" maxLength={300} value={correzione} placeholder="Per esempio: togli le scintille, prodotto più grande" onChange={(e) => setCorrezione(e.target.value)} /></Campo>
                 <button type="submit" className="adm-btn ghost" disabled={!correzione.trim() || !!inCorso}>Correggi</button>
               </form>
-              <button type="button" className="adm-btn ghost" disabled={!!inCorso} onClick={() => crea()}><Segno di={STELLA} size={18} /> {quante > 1 ? `Fammi altre ${quante} proposte` : "Fammene un'altra"}</button>
+              <button type="button" className="adm-btn ghost" disabled={!!inCorso} onClick={() => crea()}>Non ti piace nessuna? Rifalle da capo</button>
             </div>
           )}
           {vecchia && !fermo && <p className="pi-avviso">Hai cambiato i testi o il prodotto: il disegno di prima non va più bene. Rifallo, oppure ritrovalo com'era fra gli ultimi disegni.</p>}
@@ -291,21 +286,18 @@ export default function Studio({ form, onUsa, onChiudi }) {
             <div className="pi-forme" role="group" aria-label="Forma dell'immagine">{Object.entries(FORMATI).map(([k, f]) => <button key={k} type="button" className={d.formato === k ? "si" : ""} aria-pressed={d.formato === k} onClick={() => cambia({ formato: k })}><span className="pi-sagoma"><i style={f.w >= f.h ? { width: 34, height: (34 * f.h) / f.w } : { height: 34, width: (34 * f.w) / f.h }} /></span><span><b>{f.nome}</b><span>{f.nota}</span></span>{buona(d, k) && <Icon name="check" size={18} />}</button>)}</div>
           </section>
 
-          <section className="pi-parte">
+          <Modi modi={modi} cambia={(x) => { setToccato(true); setModi(x); }} />
+
+          {modi.some((x) => x !== "abbellita") && <section className="pi-parte">
             <h3>Lo sfondo</h3>
+            <p className="pi-nota">Vale per lo sfondo nuovo e per la scena inventata.</p>
             <div className="pi-stili" role="group" aria-label="Che sfondo">{STILI.map(([k, t, n]) => <button key={k} type="button" className={d.stile === k ? "si" : ""} aria-pressed={d.stile === k} onClick={() => cambia({ stile: k })}><b>{t}</b><span>{n}</span></button>)}</div>
             <Campo nome="Oppure descrivilo tu" largo><textarea rows={2} maxLength={400} value={d.indicazioni} placeholder="Per esempio: di notte, su una strada bagnata" onChange={(e) => cambia({ indicazioni: e.target.value })} /></Campo>
-          </section>
+          </section>}
 
           <section className="pi-parte">
             <h3>Altre istruzioni per ChatGPT</h3>
             <Campo nome="Scrivi quello che vuoi, con parole tue" nota="Se deve aggiungere una scritta, mettila fra virgolette." largo><textarea rows={4} maxLength={800} value={d.dettagli} placeholder="Per esempio: vista dal basso, una mano guantata tiene il prodotto. Scrivi &quot;Solo per officine&quot;." onChange={(e) => cambia({ dettagli: e.target.value })} /></Campo>
-          </section>
-
-          <section className="pi-parte">
-            <h3>Quante proposte vuoi?</h3>
-            <div className="pi-due" role="group" aria-label="Quante proposte">{[1, 2, 3].map((n) => <button key={n} type="button" className={quante === n ? "si" : ""} aria-pressed={quante === n} onClick={() => setQuante(n)}>{n}</button>)}</div>
-            <p className="pi-nota">Ognuna costa pochi centesimi sul conto OpenAI. La bozza e gli ultimi disegni sono gratis.</p>
           </section>
 
           {ultimi.length > 0 && (
@@ -323,10 +315,15 @@ export default function Studio({ form, onUsa, onChiudi }) {
         {manca && <span className="pi-manca">{manca}</span>}
         <button type="button" className="pi-miniatura" onClick={() => finestra.current.querySelector(".pi-corpo").scrollTo({ top: 0, behavior: "smooth" })} aria-label="Torna a vedere l'immagine"><canvas ref={mini} /></button>
         <button type="button" className="adm-btn ghost" onClick={scarica} disabled={!esito.pronta || fermo}><Icon name="download" size={18} /> Scarica</button>
-        {scelta ? <button type="button" className="adm-btn pi-primo" onClick={usa} disabled={salvo || !!manca || fermo || !esito.pronta}><Icon name="check" size={18} /> {salvo ? "Salvo…" : "Usa questa immagine"}</button> : (
+        {scelta ? (
           <React.Fragment>
-            <button type="button" className="adm-btn ghost" onClick={usa} disabled={salvo || !!manca || fermo || !esito.pronta}>{salvo ? "Salvo…" : "Usa la bozza"}</button>
-            <button type="button" className="adm-btn pi-primo" onClick={() => crea(sorella ? { da: sorella.via } : {})} disabled={!!inCorso || !!manca || salvo}><Segno di={STELLA} size={18} /> {fermo ? "Disegno…" : sorella ? "Falla anche così" : "Crea con ChatGPT"}</button>
+            <button type="button" className="adm-btn ghost" onClick={() => crea({ simili: true, da: scelta.via, modo: scelta.modo })} disabled={!!inCorso || !!manca || salvo}><Segno di={STELLA} size={18} /> Altre 3 in questo stile</button>
+            <button type="button" className="adm-btn pi-primo" onClick={usa} disabled={salvo || !!manca || fermo || !esito.pronta}><Icon name="check" size={18} /> {salvo ? "Salvo…" : "Salva questa"}</button>
+          </React.Fragment>
+        ) : (
+          <React.Fragment>
+            <button type="button" className="adm-btn ghost" onClick={usa} disabled={salvo || !!manca || fermo || !esito.pronta}><Icon name="check" size={18} /> {salvo ? "Salvo…" : "Salva la standard"}</button>
+            <button type="button" className="adm-btn pi-primo" onClick={() => crea(sorella ? { da: sorella.via, modo: sorella.modo } : {})} disabled={!!inCorso || !!manca || salvo}><Segno di={STELLA} size={18} /> {fermo ? "Disegno…" : sorella ? "Falla anche così" : nuove}</button>
           </React.Fragment>
         )}
       </footer>

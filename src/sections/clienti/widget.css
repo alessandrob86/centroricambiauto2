@@ -1,11 +1,12 @@
 /* Il riquadro «Clienti» della pagina personale. */
-.clw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.clw { display: flex; flex-direction: column; gap: 8px; }
+.clw > * { flex: none; } .clw > .dk-ci-sta { flex: 1 1 0; }
 .clw-campo {
   width: 100%; min-height: 48px; padding: 8px 12px; border: 2px solid var(--text-strong); border-radius: 6px;
   background: var(--surface-card); color: var(--text-strong); font: inherit; font-size: 16px;
 }
 .clw-campo:focus-visible { outline: 3px solid var(--cra-gold); outline-offset: 1px; }
-.clw-righe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.clw-righe { display: grid; grid-template-columns: repeat(var(--colonne, 1), minmax(0, 1fr)); gap: 6px; }
 .clw-righe button {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 48px; padding: 6px 10px;
   border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--surface-card); color: var(--text-strong); text-align: left; cursor: pointer; font: inherit;
@@ -15,12 +16,12 @@
 .clw-righe b { font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clw-righe span span { color: var(--text-muted); font-size: 13px; }
 .clw-nota { margin: 0; color: var(--text-muted); font-size: 14px; }
-.clw-tutti {
-  justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 14px;
-}
 .clw-avviso {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 6px; background: var(--cra-gold);
   color: var(--text-on-gold, #1b201f); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 15px; text-align: left; cursor: pointer;
 }
 .clw-avviso > span:last-child { flex: none; }
+.dk-corpo .clw-avviso { min-height: 40px; }
+.dk-corpo .clw { gap: 6px; }
+.dk-corpo .clw-campo { min-height: 44px; padding-block: 6px; }
+.clw > .dk-ci-sta:empty { margin-top: -8px; }

@@ -1,6 +1,7 @@
 /* «Crea l'immagine»: finestra a tutto schermo sopra l'area interna. */
 .pi-studio { position: fixed; inset: 0; z-index: 950; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--char-50); color: var(--text-body); font-family: var(--font-body); font-size: 16px; line-height: 1.45; outline: none; }
 .pi-studio .adm-btn { text-transform: none; letter-spacing: 0; font-size: 15px; min-height: 44px; justify-content: center; }
+.pi-studio .adm-btn svg { flex: none; }
 .pi-studio .adm-btn:disabled { opacity: .5; cursor: not-allowed; }
 .pi-studio .adm-btn.pi-primo { background: var(--cra-red); border-color: var(--cra-red); color: #fff; font-size: 16px; }
 .pi-studio .adm-btn.pi-primo:hover:not(:disabled) { background: var(--red-600); border-color: var(--red-600); }
@@ -11,6 +12,8 @@
 .pi-corpo { overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: clamp(16px, 2vw, 32px); padding: clamp(14px, 2vw, 28px) clamp(16px, 2vw, 32px); align-items: start; }
 .pi-vista { position: sticky; top: 0; display: grid; gap: 12px; min-width: 0; max-height: calc(100dvh - 180px); overflow-y: auto; }
 .pi-tela { position: relative; justify-self: center; width: min(100%, calc((100dvh - 250px) * var(--w) / var(--h))); min-width: min(100%, 220px); }
+/* con la fila delle proposte sotto, l'immagine si stringe quel che basta perché si vedano insieme */
+.pi-vista.con-fila .pi-tela { width: min(100%, calc((100dvh - 345px) * var(--w) / var(--h))); }
 .pi-tela canvas { display: block; width: 100%; height: auto; aspect-ratio: var(--w) / var(--h); background: var(--char-200); box-shadow: 0 6px 24px rgba(27, 32, 31, .18); }
 .pi-bozza { position: absolute; right: 0; bottom: 0; padding: 4px 12px; background: var(--char-900); color: #fff; font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 14px; }
 .pi-nota { margin: 0; font-size: 15px; color: var(--char-600); text-wrap: pretty; }
@@ -23,11 +26,18 @@
 @keyframes pi-va { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .pi-barra::after { width: 100%; animation: none; } }
 
-.pi-proposte { display: flex; flex-wrap: wrap; gap: 10px; }
-.pi-proposte .pi-nota { flex: 1 1 100%; }
-.pi-proposte button { position: relative; height: 92px; padding: 0; background: var(--char-200); border: 3px solid transparent; cursor: pointer; }
-.pi-proposte button.si { border-color: var(--cra-red); }
+.pi-proposte { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; scrollbar-width: thin; }
+.pi-proposte button, .pi-arriva { display: grid; justify-items: center; align-content: start; flex: none; gap: 4px; min-width: 88px; padding: 0; font: inherit; color: var(--text-strong); background: none; border: 0; }
+.pi-proposte button { cursor: pointer; }
+.pi-proposte b { font-family: var(--font-brand); font-size: 14px; line-height: 1.2; }
+.pi-fig { position: relative; display: block; height: 92px; max-width: 100%; box-sizing: border-box; background: var(--char-200); border: 3px solid transparent; }
+.pi-proposte button.si .pi-fig { border-color: var(--cra-red); }
+.pi-proposte button:hover:not(.si) .pi-fig { border-color: var(--char-600); }
 .pi-proposte img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pi-arriva { color: var(--char-600); }
+.pi-arriva .pi-fig { background: var(--char-300); animation: pi-respira 1.4s ease-in-out infinite alternate; }
+@keyframes pi-respira { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pi-arriva .pi-fig { animation: none; } }
 .pi-proposte i, .pi-marchi i { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 22px; height: 22px; background: var(--cra-red); color: #fff; }
 .pi-dopo { display: grid; gap: 12px; }
 .pi-dopo > .adm-btn { justify-self: start; }
@@ -50,15 +60,23 @@
 .pi-spunta input { width: 22px; height: 22px; accent-color: var(--cra-red); }
 
 /* scelte a pulsante: quella attiva è scura, col testo bianco */
-:is(.pi-due, .pi-stili, .pi-forme, .pi-tipi) button { font: inherit; color: var(--text-strong); background: #fff; border: 2px solid var(--border-strong); cursor: pointer; text-align: left; }
-.pi-studio :is(.pi-due, .pi-stili, .pi-forme) button.si { background: var(--char-800); border-color: var(--char-800); color: #fff; }
-.pi-studio :is(.pi-due, .pi-stili, .pi-forme, .pi-tipi) button:hover:not(.si, :disabled) { border-color: var(--char-600); }
+:is(.pi-due, .pi-stili, .pi-forme, .pi-tipi, .pi-modi) button { font: inherit; color: var(--text-strong); background: #fff; border: 2px solid var(--border-strong); cursor: pointer; text-align: left; }
+.pi-studio :is(.pi-due, .pi-stili, .pi-forme, .pi-modi) button.si { background: var(--char-800); border-color: var(--char-800); color: #fff; }
+.pi-studio :is(.pi-due, .pi-stili, .pi-forme, .pi-tipi, .pi-modi) button:hover:not(.si, :disabled) { border-color: var(--char-600); }
 .pi-due { display: flex; gap: 8px; }
 .pi-due button { flex: 1 1 0; min-height: 46px; padding: 8px 12px; text-align: center; font-family: var(--font-brand); font-weight: var(--fw-bold); }
 .pi-stili, .pi-forme { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 .pi-stili button { display: grid; gap: 2px; padding: 10px 12px; }
 .pi-stili b, .pi-forme b { display: block; font-family: var(--font-brand); font-size: 16px; line-height: 1.2; }
 .pi-stili span, .pi-forme b + span { font-size: 14px; line-height: 1.25; }
+.pi-modi { display: grid; gap: 8px; }
+.pi-modi button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; }
+.pi-modi button:disabled { cursor: default; }
+.pi-modi i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--char-500); }
+.pi-modi .si i { background: var(--cra-gold); border-color: var(--cra-gold); color: var(--char-900); }
+.pi-modi button > span { display: grid; gap: 2px; min-width: 0; }
+.pi-modi b { font-family: var(--font-brand); font-size: 16px; line-height: 1.2; }
+.pi-modi b + span { font-size: 14px; line-height: 1.25; }
 .pi-forme button { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 10px; }
 .pi-forme button > span:nth-child(2) { flex: 1; min-width: 0; }
 .pi-sagoma { flex: none; display: grid; place-items: center; width: 36px; height: 36px; }
@@ -114,7 +132,7 @@
 @media (max-width: 960px) {
   .pi-corpo { grid-template-columns: minmax(0, 1fr); }
   .pi-vista { position: static; max-height: none; overflow: visible; }
-  .pi-tela { width: min(100%, calc(56dvh * var(--w) / var(--h))); }
+  .pi-tela, .pi-vista.con-fila .pi-tela { width: min(100%, calc(56dvh * var(--w) / var(--h))); }
   .pi-miniatura { display: block; }
 }
 @media (max-width: 600px) {

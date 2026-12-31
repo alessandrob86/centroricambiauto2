@@ -56,7 +56,7 @@ export function Assegna({ indietro, apri, onCambia, mioId }) {
           </React.Fragment>
         ) : !persone ? <p className="cl-nota">Carico i colleghi…</p> : (
           <React.Fragment>
-            <p className="cl-nota">Scegli un collega: vedi i suoi clienti, li assegni o li togli al volo.</p>
+            <p className="cl-nota">Scegli un collega: vedi i suoi clienti, li assegni o li togli al volo. Le modifiche valgono finché non si ricarica l'Excel dei clienti: da lì comanda l'Excel.</p>
             <div className="cl-colleghi">
               {(tutte ? [...primi, ...altri] : primi).map((p) => (
                 <button key={p.id} type="button" className="cl-collega" onClick={() => setPersona(p.id)}>

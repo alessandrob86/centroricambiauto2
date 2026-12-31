@@ -32,19 +32,6 @@ export async function chiLiSegue(ids) {
   return out;
 }
 
-/** Gli esiti già segnati su queste promozioni, per i clienti indicati. */
-export async function esitiDi(schedeIds, officineIds) {
-  if (!schedeIds.length || !officineIds.length) return [];
-  const out = [];
-  for (let i = 0; i < officineIds.length; i += BLOCCO) {
-    const { data, error } = await supabase.from("scheda_esiti")
-      .select("scheda_id, officina_id, esito").in("scheda_id", schedeIds).in("officina_id", officineIds.slice(i, i + BLOCCO));
-    if (error) throw error;
-    out.push(...(data ?? []));
-  }
-  return out;
-}
-
 /** Esiti e registro delle proposte di un cliente. Costi e margini no: qui non
  *  servono, e meno girano meglio è. */
 export async function proposteDi(id) {

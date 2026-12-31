@@ -18,7 +18,7 @@
 .hm-tasto.rosso:hover { background: var(--red-600); transform: translateY(-2px); }
 
 /* ———————————————— apertura ———————————————— */
-.hm-binario { position: relative; height: 660vh; margin-top: calc(-1 * var(--header-total)); background: var(--cra-gold); }
+.hm-binario { position: relative; height: 850vh; margin-top: calc(-1 * var(--header-total)); background: var(--cra-gold); }
 .hm-palco { position: sticky; top: 0; height: 100vh; overflow: hidden; background: var(--cra-gold); }
 .hm-palco > * { position: absolute; }
 .hm-fondo35 { right: 34%; top: 9%; width: min(74vw, 112vh); will-change: transform; transform-origin: 50% 50%; }
@@ -55,6 +55,15 @@
 .hm-segno-gomma { --asta: 9vh; } .hm-segno-disco { --asta: 14vh; } .hm-segno-pinza { --asta: 19vh; } .hm-segno-cuscinetto { --asta: 24vh; } .hm-segno-ammortizzatore { --asta: 17vh; }
 .hm-segno-ammortizzatore b { left: auto; right: 12px; }
 
+/* le famiglie di ricambi intorno alla ruota: posto e grandezza li decide la scena */
+.hm-famiglie { inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.hm-famiglie li { position: absolute; left: 0; top: 0; color: #fff; text-align: center; will-change: transform; }
+.hm-famiglie img { display: block; width: 100%; height: auto; aspect-ratio: 1; will-change: transform; }
+.hm-famiglie b, .hm-ferma-famiglie b { display: block; font-weight: var(--fw-bold); font-size: clamp(.82rem, .7rem + .5vw, 1.15rem); line-height: 1.1; text-wrap: balance; }
+.hm-famiglie b { position: relative; left: 50%; width: max-content; margin-top: 2px; translate: -50% 0; }
+.hm-basso-famiglie { right: auto; width: min(38vw, 620px); } .hm-basso-famiglie .hm-h { font-size: clamp(1.7rem, 3.3vw, 3.6rem); }
+@media (min-aspect-ratio: 95/100) and (max-height: 520px) { .hm-basso-famiglie { bottom: calc(var(--giu) + 14px); } .hm-basso-famiglie p { display: none; } .hm-basso-famiglie .hm-h { font-size: 1.3rem; max-width: none; white-space: nowrap; } .hm-famiglie b { font-size: .76rem; } }
+
 .hm-mag { inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: #fff; transform-origin: 50% 50%; padding: var(--header-total) var(--lato) var(--giu); }
 .hm-h-mag { font-size: clamp(2.4rem, 1rem + 5.6vw, 6rem); }
 .hm-h-mag span { display: block; color: var(--cra-gold); white-space: nowrap; }
@@ -76,7 +85,7 @@
   @keyframes hm-goccia { from { transform: translateY(-100%); } to { transform: translateY(200%); } }
 }
 @media (max-aspect-ratio: 95/100) {
-  .hm-binario { height: 540vh; }
+  .hm-binario { height: 730vh; }
   .hm-apre { width: auto; right: var(--lato); justify-content: flex-start; padding-top: clamp(8px, 1.8vh, 30px); }
   .hm-h-apre { font-size: clamp(2.3rem, 11.4vw, 5.6rem); }
   .hm-apre .hm-sotto { font-size: 1rem; margin-top: 1em; }
@@ -85,6 +94,7 @@
   .hm-fondo35 { right: auto; left: -6%; top: 40%; width: 118vw; }
   .hm-alto-destra { left: var(--lato); right: var(--lato); width: auto; }
   .hm-basso p, .hm-alto-destra p { padding-right: 52px; }
+  .hm-basso-famiglie { right: var(--lato); width: auto; } .hm-basso-famiglie .hm-h { font-size: clamp(1.5rem, 6.6vw, 3.4rem); } .hm-basso-famiglie p { font-size: clamp(.95rem, 2.4vw, 1.25rem); margin-top: .6em; }
   /* sul telefono i pezzi stanno in diagonale: le righe vanno di lato, fino al margine */
   .hm-segno::after { left: auto; right: 0; bottom: auto; top: -1px; height: 2px; width: calc(var(--lungo) * var(--su, 1)); }
   .hm-segno b { left: calc(-1 * var(--lungo)); right: auto; bottom: 6px; opacity: var(--su, 1); }
@@ -252,6 +262,8 @@
 .hm-ferma-apre > img { height: 100%; width: 74%; object-fit: contain; right: -7%; top: 3%; } .hm-ferma-apre .hm-rosso { clip-path: polygon(70% 53%, 101% 22%, 101% 84%); }
 .hm-ferma-pezzi { background: var(--cra-red); color: #fff; padding: 5rem var(--lato); } .hm-ferma-pezzi > img { width: 100%; height: auto; display: block; }
 .hm-ferma-testi { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2rem 3rem; margin-top: 2rem; line-height: 1.5; } .hm-ferma-testi h3 { font-size: 1.5rem; margin: 0; }
+.hm-ferma-famiglie { background: var(--cra-red); color: #fff; padding: 0 var(--lato) 5rem; } .hm-ferma-famiglie p { max-width: 46ch; line-height: 1.5; font-size: 1.15rem; }
+.hm-ferma-famiglie ul { list-style: none; margin: 2.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem 1.2rem; text-align: center; } @media (min-width: 760px) { .hm-ferma-famiglie ul { grid-template-columns: repeat(5, 1fr); } } .hm-ferma-famiglie img { width: 100%; height: auto; display: block; }
 .hm-ferma-mag { position: relative; min-height: 90vh; overflow: hidden; } .hm-ferma-mag > * { position: absolute; } .hm-ferma-mag > img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-aspect-ratio: 95/100) { .hm-ferma-apre { min-height: 0; padding-bottom: 100vw; } .hm-ferma-apre .hm-apre { position: relative; left: auto; right: auto; top: auto; padding: calc(var(--header-total) + 20px) var(--lato) 0; } .hm-ferma-apre > img { height: auto; width: 140%; right: -20%; top: auto; bottom: 0; } .hm-ferma-apre .hm-rosso { clip-path: polygon(50% 76%, 101% 60%, 101% 92%); } }
 

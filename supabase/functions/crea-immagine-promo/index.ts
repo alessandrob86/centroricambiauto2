@@ -7,18 +7,22 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
  * disegno.js), che non si devono ridisegnare.
  *
  * POST { azione: "stato" }  → la chiave funziona? che modello si usa? (gratis)
- * POST { azione: "crea", campagna, formato, titolo, quante, … } → { ids }: fino a
- *        tre proposte con idee diverse. I disegni vanno avanti da soli, e la
- *        pagina guarda le righe di `promo_immagini` finché non sono pronte. Con
- *        `da` (un disegno già fatto) si rifà uguale in un'altra forma; con `da` e
- *        `correzione` si cambia solo quello che si chiede.
+ * POST { azione: "crea", campagna, formato, titolo, modi, base, … } → { ids, modi }:
+ *        una proposta per ogni modo chiesto. «abbellita» rifinisce l'immagine
+ *        standard fatta dal sito (`base`), «sfondo» ne cambia solo lo sfondo,
+ *        «libera» inventa tutto. I disegni vanno avanti da soli, e la pagina
+ *        guarda le righe di `promo_immagini` finché non sono pronte. Con `da` (un
+ *        disegno già fatto) si rifà uguale in un'altra forma; con `da` e `simili`
+ *        se ne fanno altri tre in quello stile; con `da` e `correzione` si cambia
+ *        solo quello che si chiede.
  * POST { azione: "scegli", tieni: [id], scarta: [id] } → tiene quelle scelte e
  *        cancella le altre proposte.
  *
  * La usa solo chi è abilitato in «Persone e permessi → Chi vede cosa» (ruolo o
  * persona): lo controlla `modulo_abilitato`, non la pagina. A OpenAI vanno i
- * testi della promozione col suo prezzo pubblico, le istruzioni e la foto del
- * prodotto: mai costi, clienti o nomi di persone.
+ * testi della promozione col suo prezzo pubblico, le istruzioni, la foto del
+ * prodotto e l'immagine standard, che dice le stesse cose: mai costi, clienti o
+ * nomi di persone.
  *
  * Segreti: OPENAI_API_KEY. Modello, qualità e tetto del mese stanno in
  * `promo_ia` e si cambiano dalla pagina.
@@ -40,6 +44,8 @@ const MODELLO_NOTO = "gpt-image-2.6-sunburst";
 /* Il server ha 150 secondi in tutto: qualcuno serve per salvare. */
 const TEMPO = Number(Deno.env.get("PROMO_TEMPO_MS") ?? 135_000);
 const MAX_FOTO = 8_000_000;
+/* L'immagine standard arriva già scritta come testo: un JPEG da 1600 punti ne occupa mezzo milione. */
+const MAX_BASE = 6_000_000;
 /* Dollari per un milione di gettoni, dalla pagina dei prezzi di OpenAI (30/12/2026). */
 const PREZZI = { testo: 5, immagine: 8, uscita: 30 };
 
@@ -153,6 +159,13 @@ function stiliPer(v: string, quante: number): string[] {
   const calmi = unoACaso(2) ? ["ambiente", "astratto"] : ["astratto", "ambiente"];
   return quante === 1 ? ["spettacolare"] : [calmi[0], "spettacolare", calmi[1]].slice(0, quante);
 }
+/* Le stesse chiavi di src/sections/promozioni/conti.js. */
+const MODI = ["abbellita", "sfondo", "libera"];
+/** Lo sfondo di ogni modo, se non se n'è scelto uno: a caso, e chi inventa tutto resta fra i più creativi. */
+const aSorte = (modo: string) => (modo === "sfondo" ? ["ambiente", "spettacolare", "astratto"] : ["spettacolare", "spettacolare", "astratto"])[unoACaso(3)];
+/* Altre tre nello stile di quella scelta. Lasciato libero, ChatGPT rifà tre volte la
+   stessa immagine: a ognuna tocca una scena sua, e un punto di vista diverso. */
+const SIMILI = ["a wide view, with real depth behind the product", "a low and very close camera, that makes the product look monumental", "the boldest of the three: an unusual light and a surprising moment"];
 const VARIANTI = ["the clearest and most elegant solution", "a bolder one: an unusual camera angle, stronger light and more movement", "an unexpected one: a cleverer, more playful idea that still sells the product"];
 
 /* Le misure, vicine alle forme di src/sections/promozioni/formati.js: lati
@@ -169,7 +182,7 @@ const FORMATI: Record<string, { misura: string; alto: number; dove: string; form
 };
 
 type Testi = { scritta: string; titolo: string; descrizione: string; prezzo: string; prima: string; unita: string; iva: boolean; richiamo: string; scade: string };
-type Richiesta = { campagna: string; formato: string; articolo: string; indicazioni: string; dettagli: string; stile: string; correzione: string; conFoto: boolean; daModello: boolean; variante: string; giro: number; testi: Testi };
+type Richiesta = { campagna: string; formato: string; articolo: string; indicazioni: string; dettagli: string; stile: string; correzione: string; conFoto: boolean; daModello: boolean; simile: boolean; daBase: string; variante: string; giro: number; testi: Testi };
 
 const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 /** «2027-01-31» → «31 gennaio 2027»; qualunque altra cosa → niente. */
@@ -180,10 +193,10 @@ function giornoScritto(iso: string): string {
 const lettere = (x: string) => [...x].map((y) => (y === " " ? "(space)" : y)).join(" ");
 
 /** Le scritte, una per riga, con quanto pesano: nell'immagine ci vanno queste e basta. */
-function scritteDi(t: Testi): string {
+function scritteDi(t: Testi, sulNastro = false): string {
   const nome = t.scritta.toUpperCase(), sotto = t.prezzo ? [t.unita, t.iva ? "+ IVA" : ""].filter(Boolean).join(" ") : "", giorno = giornoScritto(t.scade);
   return [
-    `the promotion logo: «${nome}» (letters: ${lettere(nome)})`,
+    `${sulNastro ? "the name of the promotion, on its ribbon" : "the promotion logo"}: «${nome}» (letters: ${lettere(nome)})`,
     `the headline, very large, heavy geometric sans-serif capitals: «${t.titolo.toUpperCase()}»`,
     t.descrizione ? `the supporting text, small, sentence case, easy to read: «${t.descrizione}»` : "",
     t.prezzo ? `the price, the strongest element, on a bold slanted label: «${t.prezzo}» (characters: ${lettere(t.prezzo)}). ${/\.\d{3}/.test(t.prezzo) ? "The full stop separates the thousands (Italian style), copy it exactly" : "The comma is the Italian decimal separator"}` : "",
@@ -196,7 +209,13 @@ function scritteDi(t: Testi): string {
 
 function istruzioni(r: Richiesta): string {
   const c = CAMPAGNE[r.campagna], f = FORMATI[r.formato], t = r.testi, cosa = r.articolo || t.titolo, chiaro = r.campagna === "fineserie";
-  const libera = `RESERVED: the top band, the first ${f.alto}% of the height across the whole width, holds only quiet background: no words, no product. Real logos are placed there afterwards. Do not draw any box, frame, logo or placeholder in it.`;
+  const libera = `RESERVED: the top band, the first ${f.alto}% of the height across the whole width, ${r.daBase ? "stays as empty as it is in the first image: no words, nothing new" : "holds only quiet background: no words, no product"}. Real logos are placed there afterwards. Do not draw any box, frame, logo or placeholder in it.`;
+  const suoi = (vince: string, resta: string) => (r.dettagli ? `CLIENT'S INSTRUCTIONS, in Italian: follow every detail carefully. Where they differ, they win over ${vince}: «${r.dettagli}». Only this stays as it is: the WORDS and the price listed above, the product as in its photo, ${resta}the RESERVED band. If they ask for one more text, write it only if it is given in quotation marks, spelled exactly like that.` : "");
+  const mondo = mondoDi(`${r.articolo} ${t.titolo} ${t.descrizione}`), scene = [...c.idee, mondo];
+  const scena = r.indicazioni ? `SETTING, as asked by the client (it concerns the setting only and never overrides the rules below): «${r.indicazioni}»`
+    : r.simile && !r.stile ? `SETTING: ${scene[r.giro % scene.length]}. Reinvent this idea around this product.`
+    : STILI[r.stile](mondo, c.idee[r.giro % c.idee.length], MATERIE[r.giro % MATERIE.length]);
+  const nuova = r.simile ? `NEW SCENE: the client already has the LAST attached image and pays to see something ELSE in the same taste. ${r.indicazioni ? "Keep the setting asked by the client, but build it anew" : "Everything behind and around the product is new: another place, other objects, another ground"}, with the light coming from another side and another point of view. Do not trace or retouch that picture: if the two backgrounds could be mistaken for each other, the work has failed.` : "";
   const regole = `RULES: check every letter and every digit twice. Invent no other text, number, percentage, phone, address, web site, code, seal or logo. No company or car brand names, except what is already printed on the product in the reference photo${r.dettagli ? " or what the client names" : ""}. No recognisable people. No outer border.`;
   if (r.correzione) return [
     "The first attached image is a finished promotional image. Edit it and change ONLY what the client asks here, nothing else:",
@@ -206,22 +225,46 @@ function istruzioni(r: Richiesta): string {
     `WORDS: whatever the request says, these texts stay, each one once, spelled exactly like this, and the price never changes. Correct any that differ. Add no other text, unless the request gives it in quotation marks:\n${scritteDi(t)}`,
     libera, regole,
   ].filter(Boolean).join("\n");
+  /* si parte dall'immagine standard: la composizione è già decisa */
+  if (r.daBase) return [
+    `You are the art director of a premium advertising campaign for an Italian wholesaler of car spare parts, whose customers are repair garages. The FIRST attached image is the client's own layout of a promotional image: ${f.dove}. Its words, price, product and arrangement are already decided.`,
+    r.daBase === "sfondo"
+      ? "TASK: change ONLY the background behind the product. Everything else stays exactly as it is in the first image, as if it were a separate layer on top: the coloured panel, the ribbon, the price label, every word with its typeface, size, colour and position, and the product with its size, angle and position. Do not restyle, move, add or remove any of them."
+      : `TASK: deliver the finished, professional version of that SAME picture. Whoever compares the two must recognise it at once: every block of words, the coloured panel, the ribbon, the price label and the product stay in the same place, with the same size relations and the same main colours. What changes is the craft: flat areas of colour become real materials with depth and light, the plain studio behind the product becomes a richer set, still calm behind the words, the lettering keeps its hierarchy but is drawn with care, and a few well-chosen details give it energy. It must never look like a template.`,
+    r.conFoto
+      ? `PRODUCT: the SECOND attached image is the original photo of the product («${cosa}»). Keep its shape, proportions, colours, label, logo and printed text exactly as in that photo: do not redesign, translate or invent anything on it. In the first image it may sit on a white card or still have its old background: remove them, and let it stand in the scene. If the photo shows only a flat label and not an object, put that exact label on the real kind of product it belongs to, in the same place. If its place in the first image is empty, put it there.`
+      : `PRODUCT: the place for it in the first image is empty. Put there «${cosa}», realistic, generic and unbranded, with no writing on it, as large as that space allows without touching the words.`,
+    r.simile ? `STYLE: the LAST attached image is the version of this same picture that the client liked best. Take from it only the taste: the palette, the quality of the light, the materials and the finish of letters, ribbon and price label. Take the words and the arrangement from the first image, never the scene from the last one.${r.daBase === "sfondo" ? "" : " The product keeps its place and its size, but is turned to another angle, with its front still easy to read."}`
+      : r.daModello ? "SERIES: the LAST attached image is the approved version of this same promotion in another format. Take from it the setting, the materials, the light and the details, so that the two clearly belong together; take words, positions and product from the first image." : "",
+    nuova,
+    r.daModello && !r.simile ? "" : r.simile || r.daBase === "sfondo" || r.indicazioni ? scena : "",
+    `MOOD of the promotion: ${c.umore}.`,
+    r.daBase === "sfondo"
+      ? `NEW BACKGROUND: it fills the whole area behind the product, edge to edge, right up to the coloured panel${r.daModello ? "" : `. Three main colours at most, built on ${c.toni}, ${COLORE[r.stile]}, so that it belongs with the panel`}. Never a rainbow, and never dull, grey or flat. The product stands in it naturally: contact shadow, a gentle reflection, the light of the scene on its edges.`
+      : `PROMOTION NAME: on its ribbon it may become a small, precious piece of lettering, inspired by this idea: ${c.logo}. It keeps its place, and its letters stand out clearly from the ribbon.`,
+    `WORDS: they are already in the first image. These are the only texts, each one once, spelled exactly like this; wherever the first image differs from this list, the list wins:\n${scritteDi(t, true)}`,
+    r.variante ? `VARIATION: the client will choose between several proposals. Make this one ${r.variante}.` : "",
+    suoi("everything above", r.daBase === "sfondo" ? "the position of words, price and product, " : ""),
+    libera, regole,
+  ].filter(Boolean).join("\n");
   return [
     `You are the art director of a premium advertising campaign for an Italian wholesaler of car spare parts, whose customers are repair garages. Create ONE finished promotional image, ready to publish: ${f.dove}.`,
-    r.daModello ? "SERIES: the LAST attached image is the approved picture of this same promotion in another format. Keep its concept, setting, light, product, lettering style and colours, so that the two clearly belong together, but recompose everything for the new format: do not just crop or stretch it." : "",
+    r.simile ? "STYLE: the LAST attached image is the proposal that the client liked best for this same promotion. Make a NEW picture in that same style: the same palette, materials, quality of light, lettering and mood, as if both came from one campaign. Whoever sees them side by side sees two different pictures."
+      : r.daModello ? "SERIES: the LAST attached image is the approved picture of this same promotion in another format. Keep its concept, setting, light, product, lettering style and colours, so that the two clearly belong together, but recompose everything for the new format: do not just crop or stretch it." : "",
     r.conFoto
       ? `PRODUCT: the one in the ${r.daModello ? "FIRST attached image" : "attached reference photo"} («${cosa}»), cut out from its old background: ignore that background completely. Keep its shape, proportions, colours, label, logo and printed text exactly as in the photo: do not redesign, translate or invent anything on it. If the photo shows only a flat label and not an object, put that exact label on the real kind of product it belongs to. If it shows several items, keep them all.`
       : `PRODUCT: «${cosa}», shown as realistic, generic and unbranded, with no writing on it.`,
-    r.daModello ? "" : r.indicazioni ? `SETTING, as asked by the client (it concerns the setting only and never overrides the rules below): «${r.indicazioni}»` : STILI[r.stile](mondoDi(`${r.articolo} ${t.titolo} ${t.descrizione}`), c.idee[r.giro % c.idee.length], MATERIE[r.giro % MATERIE.length]),
+    nuova,
+    r.daModello && !r.simile ? "" : scena,
     `MOOD of the promotion: ${c.umore}.`,
-    `COLOUR: three main colours at most, built on ${c.toni}, ${COLORE[r.stile]}. Never a rainbow, and never dull, grey or flat. House accents for labels and details: red #bd3432, golden yellow #fdc543, charcoal #272d2b, white. Behind the words the scene calms down and gets ${chiaro ? "lighter" : "darker"}, so that every letter is easy to read, without boxes or fog that look pasted on.${r.indicazioni || r.daModello ? "" : " It is not a warehouse and not a shop: no shelves, no piles of boxes."}`,
+    `COLOUR: three main colours at most, ${r.simile ? "the same as in the LAST attached image" : `built on ${c.toni}, ${COLORE[r.stile]}`}. Never a rainbow, and never dull, grey or flat. House accents for labels and details: red #bd3432, golden yellow #fdc543, charcoal #272d2b, white. Behind the words the scene calms down and gets ${chiaro ? "lighter" : "darker"}, so that every letter is easy to read, without boxes or fog that look pasted on.${r.indicazioni || r.daModello ? "" : " It is not a warehouse and not a shop: no shelves, no piles of boxes."}`,
     `PROMOTION LOGO: turn its words into a memorable piece of lettering with one strong idea: ${c.logo}. Rich three-dimensional materials and light, crafted like a film title, never a flat icon or clip art, never a letter replaced by an object.`,
     `WORDS: write exactly these Italian texts, each one once, spelled exactly as given, and nothing else${r.dettagli ? " (except a text that the CLIENT'S INSTRUCTIONS give in quotation marks)" : ""}:\n${scritteDi(t)}`,
     `LAYOUT: ${f.forma}. Clear hierarchy with generous space, slanted energetic shapes, strong contrast behind every word. Nothing important within 4% of the edges.`,
     r.variante ? `VARIATION: the client will choose between several proposals. Make this one ${r.variante}.` : "",
     "LIGHT: one clear key light, a thin rim light that separates the product from the background, a natural contact shadow under it.",
     /* parole libere di chi crea la promozione: vincono su tutta la regia, ma non su prezzo, prodotto e striscia dei loghi */
-    r.dettagli ? `CLIENT'S INSTRUCTIONS, in Italian: follow every detail carefully. Where they differ, they win over SETTING, MOOD, COLOUR, PROMOTION LOGO, LAYOUT, VARIATION and LIGHT above: «${r.dettagli}». Only this stays as it is: the WORDS and the price listed above, the product as in its photo, the RESERVED band. If they ask for one more text, write it only if it is given in quotation marks, spelled exactly like that.` : "",
+    suoi("SETTING, MOOD, COLOUR, PROMOTION LOGO, LAYOUT, VARIATION and LIGHT above", ""),
     libera, regole,
   ].filter(Boolean).join("\n");
 }
@@ -288,7 +331,7 @@ async function ultimoModello(): Promise<{ modello: string; letto: boolean }> {
   return { modello: trovati[0]?.id ?? MODELLO_NOTO, letto: trovati.length > 0 };
 }
 
-type Ordine = { prompt: string; misura: string; figure: string[] };
+type Ordine = { modo: string; prompt: string; misura: string; figure: string[] };
 async function chiedi(modello: string, qualita: string, { prompt, misura, figure }: Ordine, chi: string, scade: AbortSignal) {
   const corpo: Record<string, unknown> = {
     model: modello, prompt, size: misura, quality: qualita, complexity: "medium", background: "opaque",
@@ -408,16 +451,29 @@ Deno.serve(async (req: Request) => {
       if (!modello0) return json({ error: "Non trovo più il disegno da cui ripartire: rifallo da capo." }, 400);
     } else if (correzione) return json({ error: "Non c'è ancora un disegno da correggere." }, 400);
 
-    /* nella correzione viene prima il disegno, che è la cosa da cambiare */
-    const figure = (correzione ? [modello0, foto] : [foto, modello0]).filter((x): x is string => !!x);
-    /* una correzione, o lo stesso disegno in un'altra forma, è una sola: non c'è da scegliere */
-    const quante = modello0 ? 1 : Math.min(3, Math.max(1, Math.trunc(Number(b.quante)) || 1)), stili = stiliPer(stile, quante), giro = unoACaso(210);
-    const ordini: Ordine[] = stili.map((x, i) => ({ misura: FORMATI[formato].misura, figure, prompt: istruzioni({ campagna, formato, articolo, indicazioni, dettagli, stile: x, correzione, conFoto: !!foto, daModello: !!modello0, variante: quante > 1 ? VARIANTI[i] : "", giro: giro + i, testi }) }));
+    /* Che cosa si chiede. Una correzione, o lo stesso disegno in un'altra forma, è una
+       sola: non c'è da scegliere. «Simili» ne fa tre nello stile di quella scelta. Una
+       pagina rimasta aperta da prima manda solo `quante`: allora sono tutte inventate. */
+    const chiesti = (Array.isArray(b.modi) ? b.modi : []).filter((x: unknown): x is string => MODI.includes(x as string)).slice(0, 3);
+    const simili = b.simili === true && !!modello0 && !correzione, suo_stile = Object.hasOwn(STILI, stile);
+    const quante = Math.min(3, Math.max(1, Math.trunc(Number(b.quante)) || 1));
+    const modi: string[] = simili ? Array(3).fill(chiesti[0] ?? "libera") : modello0 ? [chiesti[0] ?? "libera"] : chiesti.length ? chiesti : Array(quante).fill("libera");
+    const serveBase = !correzione && modi.some((x) => x !== "libera");
+    const base = serveBase && typeof b.base === "string" && b.base.length <= MAX_BASE && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.base) ? b.base : null;
+    if (serveBase && !base) return json({ error: "L'immagine standard non è arrivata: chiudi questa finestra, riaprila e riprova." }, 400);
+    const stili = simili && !suo_stile ? modi.map(() => "") : chiesti.length ? modi.map((x) => (suo_stile ? stile : aSorte(x))) : stiliPer(stile, modi.length), giro = unoACaso(210);
+    const ordini: Ordine[] = modi.map((modo, i) => {
+      const daBase = base && modo !== "libera" ? modo : "";
+      /* la prima figura è quella che ChatGPT rispetta di più: nella correzione il disegno da cambiare, se si parte dalla standard la standard */
+      const figure = (correzione ? [modello0, foto] : [daBase ? base : null, foto, modello0]).filter((x): x is string => !!x);
+      const variante = simili ? SIMILI[i] : !chiesti.length && modi.length > 1 ? VARIANTI[i] : "";
+      return { modo, misura: FORMATI[formato].misura, figure, prompt: istruzioni({ campagna, formato, articolo, indicazioni, dettagli, stile: stili[i], correzione, conFoto: !!foto, daModello: !!modello0, simile: simili, daBase, variante, giro: giro + i, testi }) };
+    });
 
     /* quello che serve per riaprirlo un altro giorno com'era */
     const marchi = (Array.isArray(b.marchi) ? b.marchi : []).filter((x: unknown) => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x)).slice(0, 3);
     const dati = { ...testi, articolo, indicazioni, dettagli, stile: Object.hasOwn(STILI, stile) ? stile : "sorpresa", marchi, foto: b.foto ? String(b.foto) : null, prodotto_id: !b.foto && b.prodotto_id ? String(b.prodotto_id) : null, foto_catalogo };
-    const { data: posto, error: erroreP } = await servizio.rpc("promo_immagine_prenota", { p_utente: user.id, p_campagna: campagna, p_formato: formato, p_dati: dati, p_quante: quante });
+    const { data: posto, error: erroreP } = await servizio.rpc("promo_immagine_prenota", { p_utente: user.id, p_campagna: campagna, p_formato: formato, p_dati: dati, p_quante: modi.length });
     if (erroreP) { console.error("crea-immagine-promo: prenota", erroreP); return json({ error: "Non riesco a iniziare: riprova." }, 500); }
     if (!posto?.ids?.length) {
       const perche: Record<string, string> = {
@@ -454,7 +510,7 @@ Deno.serve(async (req: Request) => {
         const percorso = `promozioni/${id}.jpg`;
         const { error } = await servizio.storage.from(BUCKET).upload(percorso, daBase64(fatta.b64), { contentType: "image/jpeg", upsert: true });
         if (error) { console.error("crea-immagine-promo: deposito", error); throw new Guasto("Il disegno è pronto ma non riesco a salvarlo: riprova."); }
-        await chiudi({ stato: "pronta", percorso, modello, costo: costoDi(fatta.uso) });
+        await chiudi({ stato: "pronta", percorso, modello, costo: costoDi(fatta.uso), dati: { ...dati, modo: ordine.modo } });
       } catch (e) {
         const lento = (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
         if (!(e instanceof Guasto) && !lento) console.error("crea-immagine-promo", e);
@@ -469,7 +525,7 @@ Deno.serve(async (req: Request) => {
        si spegne a metà non deve farlo perdere. */
     // deno-lint-ignore no-explicit-any
     (globalThis as any).EdgeRuntime?.waitUntil?.(lavoro);
-    return json({ ids });
+    return json({ ids, modi: modi.slice(0, ids.length) });
   } catch (e) {
     console.error("crea-immagine-promo", e);
     return json({ error: "Qualcosa non ha funzionato: riprova." }, 500);

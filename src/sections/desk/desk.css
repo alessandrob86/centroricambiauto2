@@ -1,0 +1,86 @@
+/* La griglia dei riquadri della propria pagina: posto e misura li decide griglia.js. */
+.dk-griglia { position: relative; width: 100%; }
+.dk-griglia.pronta { transition: height .2s ease; }
+.dk-riquadro {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--surface-card); border: 1px solid var(--border-subtle, #e2e0da); border-radius: 6px; padding: 12px 14px;
+}
+.pronta .dk-riquadro, .pronta .dk-sagoma { transition: transform .22s cubic-bezier(.16, 1, .3, 1), width .22s cubic-bezier(.16, 1, .3, 1), height .22s cubic-bezier(.16, 1, .3, 1), border-color .18s ease, box-shadow .18s ease; }
+.dk-riquadro:hover { border-color: var(--border-strong, #272d2b); box-shadow: 0 8px 22px rgba(39, 45, 43, .10); }
+.dk-riquadro.in-mano { z-index: 5; transition: box-shadow .18s ease; box-shadow: 0 18px 44px rgba(39, 45, 43, .26); border-color: var(--cra-red); }
+.dk-griglia.in-moto { user-select: none; -webkit-user-select: none; }
+.in-moto .dk-corpo { pointer-events: none; }
+.dk-sagoma { position: absolute; left: 0; top: 0; border: 2px dashed var(--cra-red); border-radius: 6px; background: rgba(192, 50, 47, .07); }
+
+.dk-testa { flex: none; display: flex; align-items: center; gap: 8px; min-height: 28px; margin: -12px -14px 0; padding: 12px 14px 8px; cursor: grab; }
+.dk-testa h2 {
+  flex: 1; min-width: 0; margin: 0; font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 14px; line-height: 1.2; color: var(--text-strong);
+  text-transform: uppercase; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.in-mano .dk-testa { cursor: grabbing; }
+.dk-corpo { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.dk-corpo > * { flex: 1; min-height: 0; min-width: 0; }
+
+/* solo le righe che entrano intere */
+.dk-ci-sta { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; align-content: start; }
+.dk-ci-sta > [data-fuori] { display: none !important; }
+
+/* l'angolo per la misura: col mouse compare quando ci si passa sopra */
+.dk-angolo {
+  position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; display: grid; place-items: end; padding: 0 5px 5px 0; border: 0; background: none;
+  color: var(--text-muted); cursor: nwse-resize; opacity: 0; transition: opacity .15s ease, color .15s ease; touch-action: none; z-index: 2;
+}
+.dk-riquadro:hover .dk-angolo, .dk-angolo:focus-visible, .modifica .dk-angolo, .in-mano .dk-angolo { opacity: 1; }
+.dk-angolo:hover, .modifica .dk-angolo, .in-mano .dk-angolo { color: var(--cra-red); }
+.dk-angolo:focus-visible, .dk-maniglia:focus-visible { outline: 3px solid var(--focus-ring, var(--cra-gold)); outline-offset: -3px; }
+.dk-bordo { position: absolute; touch-action: none; z-index: 1; }
+.dk-bordo.lato { right: 0; top: 40px; bottom: 34px; width: 7px; cursor: ew-resize; }
+.dk-bordo.giu { left: 14px; right: 34px; bottom: 0; height: 7px; cursor: ns-resize; }
+
+/* «Personalizza»: i comandi sono sempre in vista e si usano anche col dito */
+.modifica .dk-riquadro { border-style: dashed; border-color: var(--border-strong, #272d2b); }
+.modifica .dk-testa { touch-action: none; }
+.modifica .dk-corpo { pointer-events: none; opacity: .72; }
+.modifica .dk-angolo { width: 44px; height: 44px; }
+.dk-maniglia, .dk-comando { flex: none; display: grid; place-items: center; border: 0; background: none; color: var(--text-muted); cursor: grab; }
+.dk-maniglia { width: 28px; height: 32px; margin: -4px 0 -4px -6px; font-size: 17px; touch-action: none; }
+.dk-comando { width: 36px; height: 36px; margin: -6px 0; border-radius: 4px; cursor: pointer; color: var(--text-strong); }
+.dk-comando:hover, .dk-comando.on { background: var(--cra-charcoal); color: #fff; }
+.dk-comando.togli:hover { background: var(--cra-red); }
+@media (pointer: coarse) { .dk-comando { width: 44px; height: 44px; margin: -10px 0; } }
+
+/* sopra la griglia */
+.dk-cima { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 44px; margin-bottom: 12px; }
+.dk-cima p { margin: 0; font-size: 14px; color: var(--text-muted); }
+.dk-fatto { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--status-success, #2e7d4f); }
+.dk-fatto button { min-height: 40px; padding: 4px 8px; border: 0; background: none; cursor: pointer; font: inherit; font-weight: var(--fw-bold); color: var(--cra-red); text-decoration: underline; text-underline-offset: 3px; }
+.dk-tolti { flex: 1 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--text-muted); }
+.dk-tolti button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1px dashed var(--border-strong); border-radius: 999px; background: var(--surface-card); color: var(--text-strong); cursor: pointer; font: inherit; font-weight: var(--fw-semibold, 600); }
+.dk-regole { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; flex: 1 0 100%; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-card); }
+.dk-regole > b { flex: 1 0 100%; font-family: var(--font-brand); font-size: 15px; color: var(--text-strong); }
+.dk-regole label { display: grid; gap: 4px; flex: 1 1 150px; max-width: 260px; font-size: 13px; color: var(--text-muted); }
+.dk-regole select { min-height: 44px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--surface-card); color: var(--text-strong); font: inherit; font-size: 16px; }
+
+/* ---- dentro i riquadri ---- */
+/* piccolissimo: un numero e la porta */
+.dk-mini { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: var(--text-strong); }
+.dk-mini b { font-family: var(--font-brand); font-weight: var(--fw-black); font-size: 40px; line-height: 1; }
+.dk-mini span { min-width: 0; font-size: 14px; line-height: 1.25; color: var(--text-muted); }
+.dk-mini:hover span { color: var(--cra-red); }
+
+/* annunci, promozioni, materiale: una colonna o più, secondo la larghezza */
+.dk-elenco { display: flex; flex-direction: column; }
+.dk-elenco .dip-mini-annunci { display: grid; grid-template-columns: repeat(var(--colonne, 1), minmax(0, 1fr)); gap: 0 18px; }
+.dk-elenco .dip-mini-annuncio { margin: 0; border-top: 0; border-bottom: 1px solid var(--border-subtle, #e2e0da); }
+.dk-elenco .dip-mini-cornice { width: var(--foto, 68px); height: var(--foto, 68px); }
+.dk-elenco .grandi .dip-mini-annuncio { align-items: center; gap: 14px; }
+.dk-elenco .grandi .dip-mini-cornice { flex: 0 0 42%; width: 42%; height: 128px; }
+.dk-elenco .grandi .dip-mini-titolo b { font-size: var(--fs-md, 16px); }
+.dk-altri { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 0 0; border: 0; background: none; cursor: pointer; color: var(--cra-red); font-family: var(--font-brand); font-weight: var(--fw-bold); font-size: 14px; }
+.dk-altri:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.dk-persone { display: grid; grid-template-columns: repeat(var(--colonne, 1), minmax(0, 1fr)); gap: 8px 14px; }
+.dk-persone .dip-collega { min-width: 0; }
+.dk-persone .dip-collega > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { .dk-griglia, .pronta .dk-riquadro, .pronta .dk-sagoma { transition: none; } }

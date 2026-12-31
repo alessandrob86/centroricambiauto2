@@ -13,9 +13,9 @@ import { Prezzi } from "./Prezzi.jsx";
 const { useCallback, useEffect, useState } = React;
 
 /* La scheda di un cliente: tutto quello che lo riguarda, in una pagina sola.
-   In cima quello che si fa in piedi — chiamare, scrivere, farsi portare lì,
-   proporre una promozione — e sotto il resto. */
-export function Scheda({ id, indietro, apri, dipendente, ruolo, isAdmin, categorie, tipiDoc, vaiA, richieste, rileggiRichieste, onCambia }) {
+   In cima quello che si fa in piedi — chiamare, scrivere, farsi portare lì —
+   e sotto il resto. */
+export function Scheda({ id, indietro, apri, dipendente, ruolo, isAdmin, categorie, tipiDoc, onNavigate, richieste, rileggiRichieste, onCambia }) {
   const { officina: mia, refreshOfficina } = useAuth();
   const [cliente, setCliente] = useState(undefined);   // undefined = carico · null = non si vede
   const [agenti, setAgenti] = useState(null);
@@ -90,7 +90,6 @@ export function Scheda({ id, indietro, apri, dipendente, ruolo, isAdmin, categor
         {!cliente.telefono && puo.correggeRecapiti && <p className="cl-nota">Manca il telefono: se ce l'hai, aggiungilo in fondo, in «Dati del cliente».</p>}
       </header>
 
-      <Promozioni cliente={cliente} puo={puo} dipendente={dipendente} vaiA={vaiA} onCambia={onCambia} />
       <ChiLoSegue cliente={cliente} agenti={agenti} puo={puo} dipendente={dipendente} richieste={richieste} ricarica={ricarica} />
       {puo.gestisce && <Negozio cliente={cliente} puo={puo} ricarica={ricarica} onUnito={(altra) => { onCambia?.(); apri(altra); }} />}
       <Dati cliente={cliente} puo={puo} isAdmin={isAdmin} categorie={categorie} tipiDoc={tipiDoc} mioId={mia?.id}
@@ -100,6 +99,7 @@ export function Scheda({ id, indietro, apri, dipendente, ruolo, isAdmin, categor
              subito (menu, negozio), senza ricaricare la pagina. */
           if (cliente.id === mia?.id) await refreshOfficina();
         }} />
+      <Promozioni cliente={cliente} onNavigate={onNavigate} />
       {puo.vedePrezzi && <Prezzi cliente={cliente} categoriaNome={cat?.nome ?? null} />}
     </div>
   );
