@@ -5,8 +5,10 @@
    ============================================================ */
 :root {
   /* Families */
-  --font-brand: "Spartan MB", "League Spartan", system-ui, sans-serif;
-  --font-body:  "Spartan MB", "League Spartan", system-ui, sans-serif;
+  --font-brand: "Spartan MB", "League Spartan", "Spartan attesa", system-ui, sans-serif;
+  /* i titoloni: qui conta il nero, e il carattere di sistema ne ha uno più pesante di Arial */
+  --font-titoloni: "Spartan MB", "League Spartan", system-ui, sans-serif;
+  --font-body:  "Spartan MB", "League Spartan", "Spartan attesa", system-ui, sans-serif;
 
   /* Weights (mapped to the 7 Spartan MB cuts shipped) */
   --fw-thin:      100;

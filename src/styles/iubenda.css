@@ -12,7 +12,7 @@
    iniettato a runtime DOPO il nostro (a parità di !important vincerebbe lui). */
 #iubenda-cs-banner#iubenda-cs-banner,
 #iubenda-cs-banner#iubenda-cs-banner * {
-  font-family: var(--font-brand, "Spartan MB", "League Spartan", system-ui, sans-serif) !important;
+  font-family: var(--font-titoloni, "Spartan MB", "League Spartan", system-ui, sans-serif) !important;
 }
 
 /* Contenitore: niente arrotondamenti (linguaggio squadrato del sito),
@@ -100,6 +100,9 @@
   min-height: 0 !important;
   flex: 1 1 auto !important;
 }
+/* Peso normale: quello sottile che iubenda chiede servirebbe solo qui, e arrivando dopo sposterebbe le righe */
+#iubenda-cs-banner#iubenda-cs-banner .iubenda-banner-content,
+#iubenda-cs-banner#iubenda-cs-banner .iubenda-banner-content :is(p, a) { font-weight: 400 !important; }
 /* Solo il testo scorre */
 #iubenda-cs-banner#iubenda-cs-banner .iubenda-banner-content {
   font-size: 13px !important;
@@ -166,6 +169,16 @@
     max-width: none !important;
     margin: 8px !important;
   }
+  /* Sul telefono si toglie il vuoto, non il testo: iubenda, se il testo non si vede tutto senza scorrere,
+     chiede di premere due volte. Così basta un tocco e dietro si vede più pagina. */
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-cs-container,
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-cs-content { max-height: 80vh !important; }
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-cs-content { padding: 12px 16px !important; }
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-cs-brand { padding: 4px 0 8px !important; }
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-cs-close-btn { margin: 0 !important; }
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-banner-content { font-size: 12px !important; line-height: 1.45 !important; padding: 0 0 12px !important; }
+  #iubenda-cs-banner#iubenda-cs-banner .iub-title { margin: 0 0 6px !important; }
+  #iubenda-cs-banner#iubenda-cs-banner .iubenda-cs-opt-group { margin: 0 !important; padding: 0 !important; }
 }
 
 /* Bottone flottante "preferenze" (ancorato a sinistra): squadrato e discreto */

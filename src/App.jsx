@@ -176,7 +176,8 @@ export default function App() {
       /* ancora sulla home: se siamo già in home scrolla subito, altrimenti
          passa in home e lascia che l'effetto esegua lo scroll dopo il mount */
       if (page === "home") {
-        requestAnimationFrame(() => scrollToAnchor(id));
+        /* se la sezione non c'è ancora (la home si completa poco dopo l'apertura) la si fa montare e poi si scorre */
+        if (document.getElementById(id)) requestAnimationFrame(() => scrollToAnchor(id)); else setPendingAnchor(id);
       } else {
         window.scrollTo({ top: 0, behavior: "auto" });
         setHash("home");
@@ -202,7 +203,7 @@ export default function App() {
       <SoloPersonale><BarraAnnunci onNavigate={navigate} /></SoloPersonale>
       <Header current={page === "contatti" ? "" : page} onNavigate={navigate} />
       <main id="contenuto">
-        {page === "home" && <Home onNavigate={navigate} />}
+        {page === "home" && <Home onNavigate={navigate} tutta={!!pendingAnchor} />}
         <React.Suspense fallback={<Vuota />}>
           {page === "contatti" && <Contact />}
           {page === "chisiamo" && <About onNavigate={navigate} />}
